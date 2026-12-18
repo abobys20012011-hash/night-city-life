@@ -1,0 +1,42 @@
+<meta charset="utf-8"><pre></pre><script type=module>
+import {create} from './engine.js'
+import {dispatch} from './campaign.js'
+import {openStore,write} from './store.js'
+const log=x=>document.querySelector('pre').textContent+=x+'\n'
+const delay=()=>new Promise(r=>setTimeout(r,110))
+try{
+ if(!location.hostname.match(/^(localhost|127\.0\.0\.1)$/)||!(await (await fetch('store.js')).text()).includes('nc-gig-qa'))throw Error('Requires isolated preview')
+ await openStore()
+ let a=dispatch(create('nomad','Тест',47),{type:'start'})
+ a.age=a.log[0].age=38;a.run.rng=1;a.stats.fill(10);a.run.asked=18;a.cash=25000
+ a.ap=1
+ await write(a,true)
+ const f=document.createElement('iframe');f.width=360;f.height=800;document.body.append(f)
+ const q=k=>f.contentDocument.querySelector(k)
+ const wait=async k=>{for(let i=0;i<60;i++){if(q(k))return q(k);await delay()}throw Error(k)}
+ const click=async k=>{(await wait('[data-do="'+k+'"]')).click();await delay();if(f.contentDocument.documentElement.scrollWidth>360)throw Error('overflow')}
+ const load=()=>new Promise(resolve=>{f.onload=resolve;f.src='./index.html'})
+ await load();await wait('nav')
+ await click('rt:edit:0')
+ for(const id of ['help','study','sport','study','game','study','study','help'])await click('rt:add:'+id)
+ if(!q('.rtList button:disabled')||q('dialog').scrollWidth>q('dialog').clientWidth)throw Error('editor')
+ await click('rt:save');await click('rt:less:0');await click('rt:start:0')
+ await wait('[data-do="x:resolve:2"]')
+ if(q('dialog[open]')||!q('.rtWait'))throw Error('covered encounter')
+ const choices=q('.story').textContent
+ await load();await wait('[data-do="x:resolve:2"]')
+ if(!choices.includes('Новое знакомство')||q('.story').textContent!==choices)throw Error('reload')
+ a=(await openStore()).state
+ if(a.age!==39||a.run.cursor.i!==1||a.run.cursor.until!==41)throw Error('wrong cursor')
+ log('saved encounter OK')
+ await click('x:resolve:0');await wait('dialog.report[open]');await click('close')
+ await click('rt:resume');await wait('[data-do=halt]')
+ await new Promise(r=>setTimeout(r,220));await click('halt');await wait('dialog[open]')
+ a=(await openStore()).state
+ if(a.log[0].id!=='study'||a.run.cursor.i!==2)throw Error('resume')
+ await click('close');await click('rt:cancel')
+ await click('rt:edit:0');await click('rt:clear');await click('rt:save')
+ if((await openStore()).state.run.routines[0].list.length)throw Error('clear')
+ log('PASS social')
+}catch(e){log('FAIL '+e)}
+</script>

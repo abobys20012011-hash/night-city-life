@@ -1,0 +1,188 @@
+import {grade,master,chapters} from './specs.js'
+import {bosses,equipment,quick} from './catalog.js'
+import {has,hasT,cy,clamp,roll,pain,hpFactor,healing,risk,deck,deckStats,netPower,corrupt,flag,inc,give,unlock,earned,did,set,stressCost} from './rules.js'
+import {effective,incident,ceiling} from './engine.js'
+import {metrics,gear} from './chrome.js'
+import {check} from './content.js'
+
+export const eq=Object.fromEntries(equipment.map(v=>[v[0],v]))
+export const equip=(s,id)=>Object.values(s.run.slots).includes(id)
+export const attr=s=>s.stats.map((_,i)=>effective(s,i))
+export const gate=(s,i)=>{
+ const r=s.run,c=s.city,[B,R,T,I]=attr(s)
+ return s.age>=36&&!!s.ap&&!r.wins.includes(bosses[i].id)&&!did(s,'deal'+i)&&[
+ s.cred>=10,s.cred>=15,s.cred>=20,s.cred>=25&&(r.net||did(s,'data')),s.cred>=30&&c.place===7,s.cred>=35&&(c.place===0||c.rep[4]>=25),
+ s.cred>=45&&did(s,'tower'),s.cred>=45&&c.place===6,s.cred>=50&&did(s,'lab'),c.heat===100||did(s,'hunt'),
+ s.cred>=65&&did(s,'mil'),I>=18&&r.net>=4&&deck(s),s.cred>=90||did(s,'raid'),
+ r.net>=5&&deck(s)&&(has(s,10)||has(s,51)),r.net>=5&&s.legacy.archive.some(v=>v.winsB.some(k=>['B13','B14','B15'].includes(k)))
+ ][i]
+}
+export function profile(s){
+ const [B,R,T,I,C]=attr(s),e=k=>+equip(s,'EQ'+String(k).padStart(2,'0')),w=Number(s.run.slots.primary?.slice(2)||0)
+ const p=[8,16,23,34,53,60][w],melee=p+4*B+R,std=p+2*B+2*R
+ const a=w===4?p+B+4*R:[0,2,5].includes(w)?melee:std
+ const hp=Math.round((100+8*B)*hpFactor(s)),armor=10*Number(grade(s,2)>=3)+2*T+30*e(6)+65*e(7)+10*e(11)+10*e(12),res=2*I+10*e(7)+25*e(10)
+ const ram=2*Number(grade(s,1)>=2)+Number(chapters(s,2)>=2)+Math.round((4+Math.floor(I/2)+deckStats(s)[0]+2*has(s,11)+4*has(s,12)+8*has(s,51)+4*hasT(s,59))*(hasT(s,30)?1.25:1))
+ return {B,R,T,I,C,w,melee,std,a,n:10+4*I+2*T,hp,armor,res,ram,st:100+2*B,acc:3*Number(chapters(s,2)>0)+[0,0,2,3,5,6][w]+5*e(8),crit:5*(Number(w===4||w===5)+Number(hasT(s,64)))}
+}
+export function enter(s,i,final=false){
+ check(gate(s,i)&&!s.run.battle)
+ const x=profile(s),g=bosses[i],mirror=i===14
+ const top=mirror?Math.round(1.8*x.hp):g.hp
+ s.ap--
+ s.run.battle={i,final,top,left:top,max:x.hp,hp:Math.max(1,Math.round(s.hp*x.hp/ceiling(s))),ram:x.ram,st:Math.round(x.st*(s.hp<=25?.65:s.hp<=55?.85:1)),
+  stats:mirror?[x.R,x.I,x.armor,x.res]:g.stats,power:mirror?Math.round(.7*Math.max(x.a,deck(s)?x.n:0)):g.power,round:1,cd:{},os:0,active:0,blind:false,jam:false,shield:false,fire:0,breach:0,bio:false,used:false,
+  last:'',mute:0,deal:false,asked:false,history:[]}
+}
+export function intent(s){
+ const b=s.run.battle,j=b.i+1,p=100*b.left/b.top,t=b.round
+ const [r,i,a,d]=b.stats
+ const gates=[[],[50],[50],[50],[],[50],[70,35],[60,25],[50],[65,30],[70,35],[50],[],[75,50,25],[50],[50]][j]
+ const phase=1+gates.filter(k=>p<=k).length
+ const armor=Math.max(0,a-(j===1&&p<=50?15:j===6&&p<=70?20:j===9&&p<=65||j===13&&p<=50?30:0))
+ const mult=j===3&&p<=50||j===9&&p<=30?1.3:j===6&&p<=35||j===7&&p<=25||j===8&&p<=50||j===10&&p<=35?1.25:j===13?p<=25?1.4:p<=75?1.15:1:1
+ const digital=[4,12,14].includes(j)||j===15&&p<=50&&deck(s)
+ const warning=j===14&&t%4===0?'Подавление Blackwall':j===11||j===15?'Чередуй атаки':j===13?'Фаза '+['','Оценка','Полная мощность','Пролом брони','Последний рубеж'][phase]:[12,14].includes(j)&&t%3===0?'Заражение +'+(j===12?3:4):j===4&&t%3===0?'Подавление импланта':''
+ return {phase,digital,warning,armor,res:Math.max(0,d-(b.breach?25:0)),ref:r+(j===5&&p<=50?4:0),int:i,raw:b.power*mult,
+  penalty:equip(s,'EQ08')?0:j===2&&p>50&&effective(s,2)<12?20:j===7&&p<=60&&effective(s,2)<15?15:0}
+}
+const active={1:[2,5,20,10],2:[2,5,30,15],3:[3,6,35,0],4:[3,5,45,20],5:[3,6,40,0],50:[3,6,55,20],37:[0,5],33:[0,5],21:[0,3],22:[0,3],23:[0,3],24:[0,4]}
+export function moves(s){
+ const b=s.run.battle,x=profile(s),y=intent(s)
+ if(b.deal)return [{id:'deal',name:'Принять сделку · конец без победы'},{id:'refuse',name:'Отказаться и продолжить'}]
+ const options=[]
+ const add=(id,name,st=0,ram=0,lock='',desc='')=>{
+  if(st&&has(s,43))st+=5
+  options.push({id,name,st,ram,lock:lock||(st>b.st?'Мало сил':ram>b.ram?'Мало RAM':''),desc})
+ }
+ const dodge=clamp(5*Number(grade(s,3)>=2)+(50+2*(x.R-y.ref)+(b.os?active[b.active][3]:0))*(has(s,30)?1.1:1),15,90)
+ const flee=clamp((55+2*(x.R-y.ref))*(has(s,49)?1.15:1)*(hasT(s,63)?1.15:1),10,90)
+ const hit=80+2*(x.R-y.ref)+x.acc-y.penalty
+ add('attack','Удар · '+clamp(hit,10,98)+'%',0,0,'','+5 сил')
+ add('power','Мощный · '+clamp(hit-12,10,98)+'%',grade(s,0)>=2?20:25,0,'','×1,65 урона')
+ add('block','Защита',0,0,'','−60% урона · +25 сил')
+ add('dodge','Уклонение · '+Math.round(dodge)+'%',15)
+ if(s.run.slots.secondary)add('swap','Сменить оружие')
+ if(equip(s,'EQ09'))add('kit','Аптечка',0,0,!s.run.kit||b.used?'Израсходована':b.hp===b.max?'HP полное':'','+20% HP')
+ if(deck(s)&&master(s,1))add('feedback','Обратный ток',0,3,b.mute===-1?'Подавлено':'','×1,25 сети · при попадании −40% входящего урона на ход')
+ if(deck(s))for(const [id,name,cost,desc] of quick){
+  const k=+id.slice(1)
+  if(k===5&&x.I<10||k===6&&!earned(s,'B04')||k===7&&(!has(s,10)||has(s,51))||k===8&&!set(s,6))continue
+  add(id,name,0,+cost,b.mute===-1||b.mute===-2&&k>=7?'Подавлено':'',desc)
+ }
+ for(const k of Object.keys(active).map(Number))if(has(s,k)){
+  const lock=b.mute===k?'Подавлено':b.cd[k]?'Откат · '+b.cd[k]:active[k][0]&&b.os?'Уже активен':k===33&&b.hp===b.max?'HP полное':''
+  add(cy(k),gear[cy(k)].name,({21:15,22:15,23:10,24:20})[k]||0,0,lock,'Откат '+cooldown(s,k)+' ход.')
+  if(k===23&&deck(s))add('wire','Monowire · сеть',0,3,lock)
+ }
+ add('leave','Отступить · '+Math.round(flee)+'%',0,0,'','Без награды')
+ return options.map(o=>({...o,dodge,flee}))
+}
+const cooldown=(s,k)=>Math.max(1,Math.ceil(active[k][1]*(has(s,15)?.6:1))-Number(has(s,14)))
+const damage=(s,raw,armor,m=1,crit=1)=>Math.max(1,Math.round(raw*100/(100+armor)*(.9+roll(s)/500)*Math.max(.2,m)*crit))
+export const loot=['EQ03','CY18','CY29','','EQ04','CY44','EQ05','','CY52','EQ07','','','EQ11','','']
+export function rewardName(i){
+ const id=loot[i]
+ if(id?.startsWith('CY'))return gear[id].name+' · склад имплантов'
+ if(id)return eq[id][1]+' · арсенал'+(i===12?' · талант The Unkillable':'')
+ return ({3:'Скрипт Ghost Override',7:'Покупка Phoenix Protocol',10:'Покупка Project Overdrive',11:'Покупка Canto',13:'Доступ к операции «Сердце сети» без требования TECH',14:'Талант Mirror Mind'})[i]
+}
+function win(s,b){
+ const g=bosses[b.i],r=s.run
+ check(!r.wins.includes(g.id));r.wins.push(g.id);unlock(s,g.id)
+ const prize=loot[b.i]
+ if(prize)give(s,prize)
+ if(b.i===12){unlock(s,'T47');flag(s,'END_SK06')}
+ if(b.i===13)flag(s,'END_B14')
+ if(b.i===14)unlock(s,'T64')
+ if(b.final){r.legend=true;flag(s,'final'+b.final)}
+ if(b.i===7||b.i===12){const n=b.i===7?22:25;r.story[n]={...(r.story[n]||{}),dead:true}}
+ r.msg=g.name+' · победа. +'+g.lp+' LP в конце жизни. '+rewardName(b.i)
+}
+export function fight(s,id,e){
+ const r=s.run,b=r.battle,m=moves(s).find(v=>v.id===id)
+ check(m&&!m.lock)
+ const j=b.i+1,x=profile(s),y=intent(s),g=bosses[b.i]
+ if(id==='deal'){flag(s,'deal13');s.end='deal';r.battle=null;return}
+ if(id==='refuse'){b.deal=false;return}
+ const oldPhase=y.phase
+ b.st-=m.st;b.ram-=m.ram;b.mute=0
+ const k=id==='wire'?23:id.startsWith('CY')?Number(id.slice(2)):0,q=id.startsWith('Q')?Number(id.slice(1)):0
+ let incoming=1,out=0,hit='',loss=0,evaded=false
+ const med=()=>b.hp=Math.min(b.max,b.hp+Math.round(.2*b.max*healing(s)))
+ const sync=()=>s.hp=Math.max(1,Math.round(b.hp*ceiling(s)/b.max))
+ if(id==='leave'&&roll(s)<m.flee){sync();r.battle=null;r.msg='Уход из боя · без награды';return}
+ if(id==='swap'){const w=r.slots.primary;r.slots.primary=r.slots.secondary;if(w)r.slots.secondary=w;else delete r.slots.secondary}
+ if(id==='block'){incoming=.4;b.st=Math.min(x.st,b.st+25)}
+ if(id==='dodge'){evaded=roll(s)<m.dodge;incoming=.8}
+ if(id==='kit'){med();r.kit=false;b.used=true}
+ for(const key in b.cd)b.cd[key]=Math.max(0,b.cd[key]-1)
+ if(k){
+  b.cd[k]=cooldown(s,k)
+  if(active[k][0]){b.os=active[k][0];b.active=k}
+  if(k===50)s.stress=clamp(s.stress+stressCost(s,2))
+  if(k===37)evaded=true
+  if(k===33)med()
+  if(k===24)s.city.heat=clamp(s.city.heat+5)
+ }
+ if(q===3)b.blind=true
+ if(q===4)b.jam=true
+ if(q===6)b.shield=true
+ if(q>=7)corrupt(s,q===7?5:10)
+ const digital=!!q||id==='wire'||id==='feedback'
+ const base=id==='feedback'?1.25*x.n:id==='attack'?x.a:id==='power'?1.65*x.a:id==='wire'?.85*x.n:q?[0,1,.8,0,0,.5,.75,1.75,2.2][q]*x.n:({21:1.5*x.melee,22:1.45*x.melee,23:1.25*x.melee,24:1.6*x.std})[k]||0
+ if(id==='attack')b.st=Math.min(x.st,b.st+5)
+ const fire=b.fire;b.fire=0
+ if(base){
+  const stat=digital?x.I:x.R,enemy=digital?y.int:y.ref
+  const low=metrics(s).human<metrics(s).max*.25
+  const common=.08*Number(grade(s,digital?1:0)>=3)+.15*hasT(s,64)+.3*(hasT(s,46)&&low)+.2*(has(s,31)&&b.hp<=.35*b.max)+.4*set(s,5)
+  const mult=common+(digital?netPower(s):1+.15*equip(s,'EQ11')+.15*(hasT(s,57)&&[7,9,11,13].includes(j))+(b.os&&(b.active!==5||[0,2,5].includes(x.w)||[21,22,23].includes(k))?active[b.active][2]/100:0))
+  const repeat=b.last===id?(j===11?.8:j===15?.75:1):1
+  if(j===14&&!digital)hit='Иммунитет'
+  else if(roll(s)>=clamp(80+2*(stat-enemy)+x.acc-y.penalty-(id==='power'?12:0),10,98))hit='Промах'
+  else{
+   const crit=roll(s)<clamp(5+stat/2+x.crit,5,45)
+   const pierce=!digital&&b.round===1&&master(s,0)
+   out=damage(s,base*mult*repeat,digital?y.res:Math.max(0,y.armor-(pierce?25:0)),1,crit?1.5:1)
+   if(id==='feedback')b.blind=true
+   if(crit)hit='Крит'
+   if(q===2)b.fire=damage(s,.35*x.n*mult,y.res)
+   if(q===5)b.breach=3
+  }
+ }
+ b.last=id;b.left=Math.max(0,b.left-out)
+ if(b.left>0){
+  if(b.blind)incoming*=.6
+  if(b.shield)incoming*=.5
+  b.blind=b.shield=false
+  if(!y.digital&&b.jam){incoming*=.55;b.jam=false}
+  if(b.os&&b.active===3)incoming*=.85
+  if(b.os&&b.active===5&&!y.digital)incoming*=.65
+  if(!evaded&&roll(s)<clamp(80+2*((y.digital?y.int-x.I:y.ref-x.R)),10,98)){
+   loss=pain(s,damage(s,y.raw,y.digital?x.res:x.armor+30*(has(s,40)&&b.hp<=.25*b.max),incoming))
+   b.hp=Math.max(0,b.hp-loss)
+   if(has(s,32)&&b.hp>0&&b.hp<=.25*b.max&&!b.bio){med();b.bio=true}
+  }
+  if(j===4&&b.round%3===0)b.mute=Number(Object.keys(active).find(n=>has(s,+n))||0)
+  if(j===12&&b.round%3===0){corrupt(s,3);b.mute=-1}
+  if(j===14){if(b.round%3===0)corrupt(s,4);if(b.round%4===0)b.mute=-2}
+ }
+ if(b.os&&!active[k]?.[0])b.os--
+ if(b.breach)b.breach--
+ b.ram=Math.min(x.ram,b.ram+1)
+ b.left=Math.max(0,b.left-fire)
+ sync()
+ b.history.unshift(b.round+' · '+m.name+' '+hit+' · урон '+(out+fire)+' / получено '+loss)
+ b.history.length=Math.min(5,b.history.length);b.round++
+ if(b.hp<=0){
+  incident(s,e,b.final?'operation':'boss',risk(s,g.risk),roll(s)/100)
+  if(!s.end){s.hp=1;flag(s,'critical');if(j===10)flag(s,'maxTac')}
+  r.msg=s.end?'Смерть в бою':(e.saved||'Проверка пройдена')+' · поражение, 1 HP'
+  r.battle=null;return
+ }
+ if(!b.left){win(s,b);r.battle=null;return}
+ const phase=intent(s).phase
+ if(phase>oldPhase&&((j===10&&oldPhase===1)||j===11))b.mute=Number(Object.keys(active).find(n=>active[n][0]&&has(s,+n))||0)
+ if(j===14&&phase>1&&!b.asked)b.deal=b.asked=true
+}

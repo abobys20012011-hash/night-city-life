@@ -1,0 +1,32 @@
+<meta charset="utf-8"><pre></pre><script type=module>
+import {create,dispatch,need} from './engine.js'
+import {openStore,write} from './store.js'
+const log=x=>document.querySelector('pre').textContent+=x+'\n'
+const delay=()=>new Promise(r=>setTimeout(r,100))
+try{
+ if(!location.hostname.match(/^(localhost|127\.0\.0\.1)$/)||!(await (await fetch('store.js')).text()).includes('nc-gig-qa'))throw Error('Requires isolated preview')
+ await openStore()
+ let a=dispatch(create('nomad','Тест',47),{type:'start'})
+ while(a.age<36)a=dispatch(a,{type:'turn'})
+ a.xp=a.stats.map(n=>need(n)-1)
+ await write(a,true)
+ const f=document.createElement('iframe');f.src='./index.html';f.width=360;f.height=800;document.body.append(f)
+ const q=k=>f.contentDocument.querySelector(k)
+ const wait=async k=>{for(let i=0;i<60;i++){if(q(k))return q(k);await delay()}throw Error(k)}
+ const click=async k=>{(await wait('[data-do="'+k+'"]')).click();await delay();if(f.contentDocument.documentElement.scrollWidth>360)throw Error('overflow')}
+ await click('act-study');await wait('#levels div')
+ if(!q('#levels').textContent.includes('INT'))throw Error('study')
+ log(q('#levels').textContent)
+ await click('gigs');await click('kind1');await click('open-ring');const base=parseInt(q('.chanceTop .pct').textContent);await click('prep-ring');if(parseInt(q('.chanceTop .pct').textContent)!==Math.min(98,base+10))throw Error('prep chance');if(q('dialog').querySelectorAll('.line').length!==5)throw Error('outcomes');await click('ready-ring');await click('riskprep-ring')
+ await wait('#levels div:nth-child(2)')
+ if(!q('#levels').textContent.includes('BODY'))throw Error('gig')
+ log(q('#levels').textContent)
+ await click('open-ring');if(q('[data-do=run-ring]'))throw Error('duplicate')
+ await click('close');await click('budget');if(!q('dialog').textContent.includes('Заказы'))throw Error('budget')
+ await click('close');await click('more');await click('log');await wait('.entry')
+ const last=q('.entry').textContent
+ f.contentWindow.location.reload();await delay();await wait('nav');await click('more');await click('log')
+ if(last!==q('.entry').textContent||q('#levels div'))throw Error('reload')
+ log('PASS '+last)
+}catch(e){log('FAIL '+e)}
+</script>

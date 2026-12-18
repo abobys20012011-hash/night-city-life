@@ -1,0 +1,29 @@
+<pre></pre><iframe src="./index.html" width="360" height="800"></iframe><iframe src="./index.html" width="390" height="844"></iframe>
+<script type=module>
+const [a,b]=document.querySelectorAll('iframe'),q=(f,k)=>f.contentDocument.querySelector(k),delay=()=>new Promise(r=>setTimeout(r,140)),log=x=>document.querySelector('pre').textContent+=x+'\n'
+const click=async(f,k)=>{q(f,'[data-do="'+k+'"]').click();await delay()}
+const check=(ok,m)=>{if(!ok)throw Error(m);log('PASS '+m)}
+try{
+await new Promise(r=>window.onload=r);await delay()
+const w=a.contentWindow,orig=q(a,'.hud').textContent
+let blob
+const save=w.URL.createObjectURL
+w.URL.createObjectURL=x=>{blob=x;return save.call(w.URL,x)}
+w.HTMLAnchorElement.prototype.click=function(){}
+await click(a,'settings');await click(a,'export');await click(a,'close')
+check(blob?.size>100,'export')
+await click(a,'act-help')
+await click(b,'act-help')
+check(q(b,'dialog').textContent.includes('другой вкладке'),'stale tab')
+async function load(data){
+ const dt=new DataTransfer();dt.items.add(new File([data],'копия.json'))
+ const input=q(a,'input[type=file]');input.files=dt.files;await input.onchange()
+}
+await load('{}');check(q(a,'dialog').textContent.includes('отклонён'),'reject')
+await load(blob);await click(a,'load');check(q(a,'.hud').textContent===orig,'import')
+await click(a,'settings');await click(a,'backup');await click(a,'load')
+check(q(a,'.hud').textContent!==orig,'backup')
+await click(b,'close');await click(b,'settings');await click(b,'new');await click(b,'choose')
+check(b.contentDocument.documentElement.scrollWidth<=b.contentDocument.documentElement.clientWidth,'chooser')
+}catch(e){log('FAIL '+e)}
+</script>

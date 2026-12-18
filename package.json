@@ -1,0 +1,11 @@
+{
+  "name":"night-city-life",
+  "version":"0.8.0",
+  "private":true,
+  "type":"module",
+  "engines":{"node":">=24"},
+  "scripts":{
+    "build":"node build.mjs && node pages.mjs",
+    "test":"node --test tests/city.mjs tests/core.mjs tests/plan.mjs tests/acceptance.mjs tests/endgame.mjs tests/migrate.mjs tests/tuning.mjs tests/rewards.mjs tests/late.mjs tests/routines.mjs tests/social.mjs tests/careers.mjs tests/update2.mjs tests/balance71.mjs tests/chrome72.mjs tests/living.mjs tests/revision74.mjs tests/specs.mjs"
+  }
+}

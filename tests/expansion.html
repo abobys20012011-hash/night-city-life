@@ -1,0 +1,55 @@
+<meta charset="utf-8"><pre></pre><script type=module>
+import {create} from './engine.js'
+import {dispatch} from './campaign.js'
+import {openStore,write} from './store.js'
+const log=x=>document.querySelector('pre').textContent+=x+'\n'
+const delay=()=>new Promise(r=>setTimeout(r,110))
+try{
+ if(!location.hostname.match(/^(localhost|127\.0\.0\.1)$/)||!(await (await fetch('store.js')).text()).includes('nc-gig-qa'))throw Error('Requires isolated preview')
+ await openStore()
+ let a=dispatch(create('nomad','Тест',47),{type:'start'})
+ a.age=a.log[0].age=25
+ a.ap=3
+ await write(a,true)
+ const f=document.createElement('iframe');f.width=360;f.height=800;document.body.append(f)
+ const q=k=>f.contentDocument.querySelector(k)
+ const wait=async k=>{for(let i=0;i<60;i++){if(q(k))return q(k);await delay()}throw Error(k)}
+ const click=async k=>{(await wait('[data-do="'+k+'"]')).click();await delay();if(f.contentDocument.documentElement.scrollWidth>360)throw Error('overflow')}
+ const report=async word=>{
+  const d=await wait('dialog.report[open]')
+  const b=d.querySelector('.primary').getBoundingClientRect()
+  if(!d.textContent.includes(word)||b.bottom>f.clientHeight||d.scrollWidth>d.clientWidth||d.querySelector('.sheet').scrollWidth>d.querySelector('.sheet').clientWidth)throw Error('report '+word)
+  await click('close')
+ }
+ const load=()=>new Promise(resolve=>{f.onload=()=>{f.contentWindow.onerror=(m,u,l)=>log(m+" at "+u+":"+l);resolve()};f.src='./index.html'})
+ await load()
+ await click('turn');await click('advance');await wait('[data-do="x:goal:GE04"]');await load();await click('x:goal:GE04')
+ log('goal OK')
+ await click('more');if(f.contentDocument.querySelectorAll('dialog .allpages button small').length!==18)throw Error('menu');await click('decks');await wait('[data-do="cx:item:CY55"]');log('decks OK')
+ await click('more');await click('page:auto');await click('rt:edit:0');await click('rt:add:study');await click('rt:save');await click('rt:start:0');await wait('[data-do="halt"]');await click('halt');await wait('dialog[open]');await click('close')
+ log('routine OK')
+ a=(await openStore()).state;a.run.auto=null;a.run.cursor=null;a.age=a.log[0].age=80;a.ap=6;a.cred=95;a.stats.fill(19);a.run.asked=18;a.cash=7200000
+ await write(a,true);await load()
+ await click('more');await click('page:gear');await click('track:6')
+ if(!q('.tracked')?.textContent.includes('Jinchu-Maru'))throw Error('reward')
+ log('Oda OK')
+ await click('life');await click('gigs');await click('open-ring');await click('run-ring');await click('risk-ring');await report('Баланс');log('gig OK')
+ for(const k of ['gear','people','ops','legacy','awards','archive','goal','arena']){
+  await click('more');await click('page:'+k);log(k+' OK')
+ }
+ await click('confirm:boss:0');await click('yes:boss:0');await click('x:fight:attack')
+ await load();await wait('.duel,nav,.story')
+ for(let i=0;i<12&&q('.duel');i++)await click('x:fight:attack')
+ a=(await openStore()).state;if(!a.run.wins.length)throw Error('battle')
+ if(q('dialog[open]'))await report('Ajax')
+ log('battle OK')
+ await click('cyber');await click('cx:mode:shop');await click('cx:item:CY11');await click('cx:buy:CY11');await report('На складе');await click('cx:item:CY11');await click('cx:install:CY11');await report('Humanity');log('chrome OK')
+ await click('more');await click('confirm:retire');await click('yes:retire')
+ await wait('.finale');await load();await wait('.finale');log('finale OK')
+ await click('page:legacy');await click('perk:fate');await click('new');await click('choose')
+ q('form button').click();await wait('.biometry');q('.skip')?.click();await click('start')
+ a=(await openStore()).state
+ if(a.perks.fate!==1||a.legacy.archive.length!==1)throw Error('legacy')
+ log('PASS Legacy')
+}catch(e){log('FAIL '+e)}
+</script>

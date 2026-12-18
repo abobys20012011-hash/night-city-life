@@ -1,0 +1,32 @@
+<meta charset="utf-8"><pre></pre><script type=module>
+import {openStore} from './store.js'
+const log=x=>document.querySelector('pre').textContent+=x+'\n'
+const delay=()=>new Promise(r=>setTimeout(r,130))
+try{
+ if(!location.hostname.match(/^(localhost|127\.0\.0\.1)$/)||!(await (await fetch('store.js')).text()).includes('nc-gig-qa'))throw Error('isolated preview only')
+ await openStore()
+ const raw=await (await fetch('old.json')).text()
+ await new Promise((ok,bad)=>{const x=indexedDB.open('nc-gig-qa',1);x.onsuccess=()=>{const w=x.result.transaction('slots','readwrite');w.objectStore('slots').put(raw,'active');w.oncomplete=ok;w.onerror=bad}})
+ const f=document.createElement('iframe');f.width=360;f.height=790;document.body.append(f)
+ const q=k=>f.contentDocument.querySelector(k)
+ const wait=async k=>{for(let i=0;i<60;i++){if(q(k))return q(k);await delay()}throw Error(k)}
+ const click=async(k,doubled=false)=>{const el=await wait('[data-do="'+k+'"]');el.click();if(doubled)el.click();await delay();if(f.contentDocument.documentElement.scrollWidth>f.width*1)throw Error('overflow '+k)}
+ const load=()=>new Promise(resolve=>{f.onload=resolve;f.src='./index.html'})
+ await load();await click('x:goal:GE04',true);await wait('nav');const a=await openStore()
+ if(a.original!==raw||a.state.cash!==900550||a.state.chrome.on[0]!=='CY07')throw Error('migration')
+ await click('cyber');await click('cx:mode:shop');await click('cx:item:CY11');await click('cx:buy:CY11',true)
+ await load();await wait('nav')
+ const b=(await openStore()).state
+ if(b.chrome.owned.length!==2||b.cash!==898950)throw Error('duplicate or refund '+b.cash)
+ log('migration, reload, raw backup, double tap OK')
+ const doc=f.contentWindow
+ const proto=doc.IDBObjectStore.prototype,put=proto.put
+ proto.put=function(...args){if(args[1]==='active')throw Error('quota');return put.apply(this,args)}
+ await click('act-help');await wait('dialog[open]');proto.put=put
+ if((await openStore()).state.ap!==b.ap)throw Error('quota rollback')
+ await load();await wait('nav');await click('gigs');await click('open-noise');await click('run-noise',true)
+ const now=(await openStore()).state
+ if(now.ap!==b.ap-1)throw Error('gig repeated')
+ log('PASS storage rollback and repeated gig')
+}catch(e){log('FAIL '+e)}
+</script>

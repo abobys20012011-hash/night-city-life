@@ -1,0 +1,31 @@
+<meta charset="utf-8"><pre></pre><script type=module>
+import {create,dispatch} from './engine.js'
+import {openStore,write} from './store.js'
+const log=x=>document.querySelector('pre').textContent+=x+'\n'
+const delay=()=>new Promise(r=>setTimeout(r,110))
+try{
+ if(!location.hostname.match(/^(localhost|127\.0\.0\.1)$/)||!(await (await fetch('store.js')).text()).includes('nc-gig-qa'))throw Error('Requires isolated preview')
+ await openStore()
+ let a=dispatch(create('nomad','Тест',47),{type:'start'})
+ while(a.age<36)a=dispatch(a,{type:'turn'})
+ a.chrome.loss=120;a.cash=1200
+ await write(a,true)
+ const f=document.createElement('iframe');f.width=360;f.height=800;document.body.append(f)
+ const q=k=>f.contentDocument.querySelector(k)
+ const wait=async k=>{for(let i=0;i<60;i++){if(q(k))return q(k);await delay()}throw Error(k)}
+ const click=async k=>{(await wait('[data-do="'+k+'"]')).click();await delay();if(f.contentDocument.documentElement.scrollWidth>360)throw Error('overflow')}
+ const load=()=>new Promise(resolve=>{f.onload=resolve;f.src='./index.html'})
+ await load();await click('cyber');q('details').open=true;await click('cx:therapy')
+ if(!q('.wallet').textContent.includes('900'))throw Error('therapy')
+ a=(await openStore()).state
+ for(let j=0;j<20&&!a.chrome.crisis;j++)a=dispatch(a,{type:'turn'})
+ if(!a.chrome.crisis)throw Error('crisis')
+ await write(a,true);await load();await click('override');await click('close')
+ await click('disconnect');await wait('nav')
+ if(q('.crisis'))throw Error('recovery')
+ await openStore();await write(a,true);await load();await click('override');await click('lock')
+ await load();await click('cyber')
+ if(!q('.cxsummary').textContent.includes('Киберпсихоз'))throw Error('lock')
+ log('PASS therapy, recovery, irreversible decision and reload')
+}catch(e){log('FAIL '+e)}
+</script>

@@ -1,0 +1,43 @@
+<meta charset="utf-8"><pre></pre><script type=module>
+import {create} from './engine.js'
+import {dispatch} from './campaign.js'
+import {openStore,write} from './store.js'
+const log=x=>document.querySelector('pre').textContent+=x+'\n'
+const delay=()=>new Promise(r=>setTimeout(r,110))
+try{
+ if(!location.hostname.match(/^(localhost|127\.0\.0\.1)$/)||!(await (await fetch('store.js')).text()).includes('nc-gig-qa'))throw Error('Requires isolated preview')
+ await openStore()
+ let a=dispatch(create('nomad','Тест',47),{type:'start'})
+ a.age=a.log[0].age=38;a.run.asked=18;a.cash=25000
+ a.ap=5;a.run.rng=1000
+ await write(a,true)
+ const f=document.createElement('iframe');f.width=360;f.height=800;document.body.append(f)
+ const q=k=>f.contentDocument.querySelector(k)
+ const wait=async k=>{for(let i=0;i<60;i++){if(q(k))return q(k);await delay()}throw Error(k)}
+ const click=async k=>{(await wait('[data-do="'+k+'"]')).click();await delay();if(f.contentDocument.documentElement.scrollWidth>360)throw Error('overflow')}
+ const load=()=>new Promise(resolve=>{f.onload=resolve;f.src='./index.html'})
+ await load();await wait('nav')
+ const bar=()=>{if(!q('nav .quick')||q('nav').scrollWidth>360)throw Error('bar')}
+ for(const k of ['char','cyber','gigs','life']){await click(k);bar()}
+ for(const b of [...(await (async()=>{await click('more');return q('.allpages')})()).querySelectorAll('button')].map(x=>x.dataset.do)){
+  await click(b);bar();await click('more')
+ }
+ await click('close');await click('life');log('tabs OK')
+ await click('career');await click('deal:job5');await click('do:job5');await click('life')
+ if(!q('.shiftGo:disabled'))throw Error('duplicate')
+ await click('more');await click('page:gear');await click('turn');await click('advance')
+ await wait('[data-do="x:shop:EQ01"]');bar()
+ await load();await wait('.shiftGo:enabled');await click('do:job5')
+ await wait('[data-do="x:resolve:0"]')
+ const race=q('.story').textContent
+ await load();await wait('[data-do="x:resolve:0"]')
+ if(!race.includes('Спектр')||q('.story').textContent!==race)throw Error('race reload')
+ await click('x:resolve:0');await wait('dialog.report[open]');await click('close')
+ a=(await openStore()).state
+ if(a.city.shifts[5]!==2||!q('.shiftGo:disabled'))throw Error('repeat')
+ log('repeat OK')
+ await click('turn');await click('advance');if(q('[data-do="x:resolve:0"]')){await click('x:resolve:0');await click('close')}await click('career');await click('deal:job0');await click('do:job0');await click('life')
+ if(!q('.shiftGo[data-do="do:job0"]'))throw Error('switch')
+ log('PASS switch')
+}catch(e){log('FAIL '+e)}
+</script>

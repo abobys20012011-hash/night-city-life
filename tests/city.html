@@ -1,0 +1,40 @@
+<meta charset="utf-8"><pre></pre><script type=module>
+import {create,dispatch} from './engine.js'
+import {openStore,write} from './store.js'
+const log=x=>document.querySelector('pre').textContent+=x+'\n'
+const delay=()=>new Promise(r=>setTimeout(r,110))
+try{
+ if(!location.hostname.match(/^(localhost|127\.0\.0\.1)$/)||!(await (await fetch('store.js')).text()).includes('nc-gig-qa'))throw Error('Requires isolated preview')
+ await openStore()
+ let a=dispatch(create('nomad','Тест',47),{type:'start'})
+ while(a.age<36)a=dispatch(a,{type:'turn'})
+ a.cash=30000
+ await write(a,true)
+ const f=document.createElement('iframe');f.width=360;f.height=800;document.body.append(f)
+ const q=k=>f.contentDocument.querySelector(k)
+ const wait=async k=>{for(let i=0;i<60;i++){if(q(k))return q(k);await delay()}throw Error(k)}
+ const click=async k=>{(await wait('[data-do="'+k+'"]')).click();await delay();if(f.contentDocument.documentElement.scrollWidth>360)throw Error('overflow')}
+ const load=()=>new Promise(resolve=>{f.onload=resolve;f.src='./index.html'})
+ const menu=async k=>{await click('more');await click(k)}
+ const doIt=async k=>{const b=await wait('[data-do="deal:'+k+'"]');const d=b.closest('details');if(d)d.open=true;await click('deal:'+k);await click('do:'+k);await wait('dialog:not([open])')}
+ const end=async()=>{await click('life');await click('turn');await click('advance')}
+ await load();await menu('world');await doIt('go0');await doIt('local')
+ await menu('career');await doIt('job0');await menu('groups');await doIt('rep2')
+ await end()
+ log('city OK')
+ await menu('social');await doIt('talk0');if(!q('details[open]'))throw Error('contact closed');await doIt('talk0');await doIt('hire0')
+ await menu('crew');q('details').open=true;await click('mate:0')
+ await click('gigs');await click('open-ring')
+ if(!q('dialog').textContent.includes('Мира'))throw Error('mate')
+ await click('close');await menu('social');for(let i=0;i<3;i++)await doIt('talk0')
+ await end();await menu('social');await doIt('marry0')
+ await menu('family');await doIt('child')
+ log('family OK')
+ await menu('assets');await doIt('biz0');await doIt('staff0');await doIt('home0')
+ await click('budget')
+ if(!q('dialog').textContent.includes('Семья'))throw Error('budget')
+ await click('close');await end();await load();await menu('assets')
+ if(!q('main').textContent.includes('Клуб · ур. 1'))throw Error('reload')
+ log('PASS new sections, career, family, crew, business, reload')
+}catch(e){log('FAIL '+e)}
+</script>

@@ -1,0 +1,38 @@
+<style>body{margin:0;background:#222;color:white}iframe{border:none}pre{margin:0}</style>
+<pre></pre><iframe width="360" height="800" src="./index.html"></iframe>
+<script type=module>
+const f=document.querySelector('iframe'),q=k=>f.contentDocument.querySelector(k)
+const log=x=>document.querySelector('pre').textContent+=x+'\n'
+const delay=n=>new Promise(r=>setTimeout(r,n))
+const wait=async k=>{for(let i=0;i<200;i++){if(q(k))return q(k);await delay(100)}throw Error(k)}
+const click=async key=>(await wait('[data-do="'+key+'"]')).click()
+const check=(v,label)=>{if(!v)throw Error(label);log(label+' OK')}
+try{
+ await wait('form,nav,.biometry')
+ if(!q('form')){await click('settings');await click('new');await click('choose')}
+ await click('pick-nomad');q('form input').value='БОЕЦ';q('form button').click()
+ const first=(await wait('.rolling')).textContent
+ await delay(230)
+ check(q('.rolling').textContent!==first&&!q('[data-do=start]'),'cycle')
+ f.contentWindow.location.reload();await delay(300);await wait('[data-do=start]')
+ const data=q('.readings').textContent
+ await click('start');await click('act-help');await wait('.hud i:not(.lit)');await click('char')
+ const before=q('.hud').textContent
+ await click('replay');await wait('.skip');q('.skip').click()
+ check(q('.readings').textContent===data,'skip + reload')
+ await click('char');await click('replay')
+ let order=[]
+ while(!q('.summary')&&order.length<180){
+  order.push(f.contentDocument.querySelectorAll('.readings article:not(.rolling)').length)
+  const doc=f.contentDocument.documentElement
+  if(doc.scrollWidth>doc.clientWidth)throw Error('width')
+  await delay(100)
+ }
+ check(order.length<180&&[0,1,2,3,4,5,6,7].every(i=>order.includes(i)),'order')
+ check(q('.readings').textContent===data,'same result')
+ await delay(600)
+ check(q('.summary').getBoundingClientRect().bottom<=q('.dock').getBoundingClientRect().top,'scroll '+q('.summary').getBoundingClientRect().bottom+' '+q('.dock').getBoundingClientRect().top)
+ await click('char');check(q('.hud').textContent===before,'save intact')
+ log('DONE')
+}catch(e){log('FAIL '+e)}
+</script>

@@ -1,0 +1,31 @@
+<meta charset="utf-8"><pre></pre><script type=module>
+import {create,dispatch} from './engine.js'
+import {openStore,write} from './store.js'
+const log=x=>document.querySelector('pre').textContent+=x+'\n'
+const delay=()=>new Promise(r=>setTimeout(r,110))
+try{
+ if(!location.hostname.match(/^(localhost|127\.0\.0\.1)$/)||!(await (await fetch('store.js')).text()).includes('nc-gig-qa'))throw Error('Requires isolated preview')
+ await openStore()
+ let a=dispatch(create('nomad','Тест',47),{type:'start'})
+ while(a.age<36)a=dispatch(a,{type:'turn'})
+ a.hp=20;a.cash=1200
+ await write(a,true)
+ const f=document.createElement('iframe');f.width=360;f.height=800;document.body.append(f)
+ const q=k=>f.contentDocument.querySelector(k)
+ const wait=async k=>{for(let i=0;i<60;i++){if(q(k))return q(k);await delay()}throw Error(k)}
+ const click=async k=>{(await wait('[data-do="'+k+'"]')).click();await delay();if(f.contentDocument.documentElement.scrollWidth>360)throw Error('overflow')}
+ const load=()=>new Promise(resolve=>{f.onload=resolve;f.src='./index.html'})
+ await load();await click('clinic');await click('treat');await wait('nav')
+ if(!q('.hud').textContent.includes('HP 100')||!q('.wallet').textContent.includes('800'))throw Error('clinic')
+ log('clinic OK')
+ a=(await openStore()).state
+ let next=dispatch(a,{type:'turn'})
+ while(!next.end){a=next;next=dispatch(a,{type:'turn'})}
+ await write(a,true);await load();await click('turn')
+ if(!q('dialog').textContent.includes('смерти'))throw Error('risk')
+ await click('advance');await wait('.finale');await load();await wait('.finale')
+ if(q('nav')||!q('.finale').textContent.includes('Естественная смерть'))throw Error('ending')
+ await click('new');await click('choose');await wait('form');await click('cancel');await wait('.finale')
+ log('PASS ending, reload, new life and cancel')
+}catch(e){log('FAIL '+e)}
+</script>
