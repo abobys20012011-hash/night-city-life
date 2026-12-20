@@ -35,16 +35,49 @@ export function enter(s,i,final=false){
   stats:mirror?[x.R,x.I,x.armor,x.res]:g.stats,power:mirror?Math.max(72,Math.round(.85*Math.max(x.a,deck(s)?x.n:0))):g.power,round:1,cd:{},os:0,active:0,blind:false,jam:false,shield:false,fire:0,breach:0,bio:false,used:false,
   last:'',mute:0,deal:false,asked:false,history:[]}
 }
+// Name, cadence, power increase, response, consequence of an uncountered hit.
+export const patterns=[
+ ['Стальной хук',3,28,'block',0,0],
+ ['Слепая зона',4,24,'dodge',10,0],
+ ['Размах тесака',3,36,'dodge',0,0],
+ ['Короткое замыкание',3,20,'block',0,1],
+ ['Песчаный вихрь',4,30,'attack',12,0],
+ ['Перегрузка приводов',3,25,'power',15,0],
+ ['Призрачный разрез',4,28,'dodge',5,0],
+ ['Прицельная очередь',4,40,'block',12,0],
+ ['Гидравлический пресс',3,45,'power',8,0],
+ ['Огонь на подавление',3,32,'block',20,0],
+ ['Разбор связки',3,40,'change',10,0],
+ ['Охота за сигналом',3,28,'net',0,2],
+ ['Ракетный залп',3,48,'dodge',15,0],
+ ['Обнуление',4,34,'net',0,3],
+ ['Обратный импульс',3,45,'change',12,1]
+] as const
+const answers={block:'Защита',dodge:'Уклонение',attack:'Удар',power:'Мощный',net:'Сетевой скрипт',change:'Другая атака'}
+export function pattern(i,phase=1,round=1){
+ const [name,period,power,answer,st,ram]=patterns[i]
+ const wait=(period-round%period)%period
+ const bonus=power+5*(phase-1)
+ const cost=[st&&('−'+st+' сил'),ram&&('−'+ram+' RAM')].filter(Boolean).join(' · ')
+ return {name,period,wait,bonus,answer,st,ram,hint:answers[answer],cost}
+}
+export function countersMove(b,special,id){
+ if(special.wait)return false
+ if(special.answer==='net')return /^Q0[1-8]$/.test(id)||id==='feedback'||id==='wire'
+ if(special.answer==='change')return b.last!==id&&(['attack','power','pierce','counter','suppress','wire','feedback'].includes(id)||/^Q0[125678]$|^CY2[1-4]$/.test(id))
+ return id===special.answer
+}
 export function intent(s){
  const b=s.run.battle,j=b.i+1,p=100*b.left/b.top,t=b.round
  const [r,i,a,d]=b.stats
- const gates=[[],[50],[50],[50],[],[50],[70,35],[60,25],[50],[65,30],[70,35],[50],[],[75,50,25],[50],[50]][j]
+ const gates=[[],[50],[50],[50],[50],[50],[70,35],[60,25],[50],[65,30],[70,35],[50],[50],[75,50,25],[50],[50]][j]
  const phase=1+gates.filter(k=>p<=k).length
+ const special=pattern(b.i,phase,t)
  const armor=Math.max(0,a-(j===1&&p<=50?15:j===6&&p<=70?20:j===9&&p<=65||j===13&&p<=50?30:0))
  const mult=j===3&&p<=50||j===9&&p<=30?1.3:j===6&&p<=35||j===7&&p<=25||j===8&&p<=50||j===10&&p<=35?1.25:j===13?p<=25?1.4:p<=75?1.15:1:1
  const digital=[4,12,14].includes(j)||j===15&&p<=50&&deck(s)
  const warning=j===14&&t%4===0?'Подавление Blackwall':j===11||j===15?'Чередуй атаки':j===13?'Фаза '+['','Оценка','Полная мощность','Пролом брони','Последний рубеж'][phase]:[12,14].includes(j)&&t%3===0?'Заражение +'+(j===12?3:4):j===4&&t%3===0?'Подавление импланта':''
- return {phase,digital,warning,armor,res:Math.max(0,d-(b.breach?(j===14?65:25):0)),ref:r+(j===5&&p<=50?4:0),int:i,raw:b.power*mult,
+ return {phase,special,nextGate:gates[phase-1],digital,warning,armor,res:Math.max(0,d-(b.breach?(j===14?65:25):0)),ref:r+(j===5&&p<=50?4:0),int:i,raw:b.power*mult,
   penalty:equip(s,'EQ08')?0:j===2&&p>50&&effective(s,2)<12?20:j===7&&p<=60&&effective(s,2)<15?15:0}
 }
 const active={1:[2,5,20,10],2:[2,5,30,15],3:[3,6,35,0],4:[3,5,45,20],5:[3,6,40,0],50:[3,6,55,20],37:[0,5],33:[0,5],21:[0,3],22:[0,3],23:[0,3],24:[0,4]}
@@ -78,20 +111,23 @@ export function forecastStrike(s,id,x=profile(s),y=intent(s)){
  const amount=(spread,crit)=>s.run.battle.i===13?0:damageAt(raw,stats.armor,spread,1,crit)
  return {...stats,min:amount(.9,1),max:amount(1.1,1),critical:amount(1.1,1.5)}
 }
-function counterStats(s,x,y,factor){
+function counterStats(s,x,y,factor,id){
  const b=s.run.battle
+ const countered=countersMove(b,y.special,id)
+ const raw=y.raw*(y.special.wait?1:countered?.7:1+y.special.bonus/100)
  if(b.blind)factor*=.6
  if(b.shield)factor*=.5
  if(!y.digital&&b.jam)factor*=.55
  if(b.os&&b.active===3)factor*=.85
  if(b.os&&b.active===5&&!y.digital)factor*=.65
+ const retaliation=countered&&(id==='block'||id==='dodge')?Math.max(1,Math.round(.5*x.a*100/(100+y.armor))):0
  const chance=clamp(80+2*(y.digital?y.int-x.I:y.ref-x.R),10,98)
  const armor=y.digital?x.res:x.armor+30*(has(s,40)&&b.hp<=.25*b.max)
- return {chance,armor,factor}
+ return {chance,armor,factor,raw,countered,retaliation}
 }
 export function incomingForecast(s,block=false){
- const x=profile(s),y=intent(s),reply=counterStats(s,x,y,block?.4:1)
- const amount=spread=>pain(s,damageAt(y.raw,reply.armor,spread,reply.factor,1))
+ const x=profile(s),y=intent(s),reply=counterStats(s,x,y,block?.4:1,block?'block':'')
+ const amount=spread=>pain(s,damageAt(reply.raw,reply.armor,spread,reply.factor,1))
  return {...reply,min:amount(.9),max:amount(1.1)}
 }
 export function moves(s){
@@ -133,7 +169,11 @@ export function moves(s){
   if(k===23&&deck(s))add('wire','Monowire · сеть',0,3,lock)
  }
  add('leave','Отступить · '+Math.round(flee)+'%',0,0,'','Без награды')
- return options.map(o=>({...o,dodge,flee}))
+ return options.map(o=>{
+  const responds=countersMove(b,y.special,o.id)
+  const retaliation=responds?counterStats(s,x,y,1,o.id).retaliation:0
+  return {...o,dodge,flee,responds,desc:retaliation?[o.desc,'Ответный урон '+retaliation+' при выживании'].filter(Boolean).join(' · '):o.desc}
+ })
 }
 const cooldown=(s,k)=>Math.max(1,Math.ceil(active[k][1]*(has(s,15)?.6:1))-Number(has(s,14)))
 const damageAt=(raw,armor,spread,m,crit)=>Math.max(1,Math.round(raw*100/(100+armor)*spread*Math.max(.2,m)*crit))
@@ -207,26 +247,38 @@ export function fight(s,id,e){
    if(q===5)b.breach=j===14?5:3
   }
  }
- b.last=id;b.left=Math.max(0,b.left-out)
+ let impact=""
+ b.left=Math.max(0,b.left-out)
  if(b.left>0){
-  const reply=counterStats(s,x,y,incoming)
+  const reply=counterStats(s,x,y,incoming,id)
+  if(!y.special.wait)impact=' · '+y.special.name+(reply.countered?' · сорвано':'')
   b.blind=b.shield=false
   if(!y.digital)b.jam=false
   if(!evaded&&roll(s)<reply.chance){
-   loss=pain(s,damage(s,y.raw,reply.armor,reply.factor))
+   loss=pain(s,damage(s,reply.raw,reply.armor,reply.factor))
+   if(!y.special.wait&&!reply.countered){
+    const st=Math.min(b.st,y.special.st),ram=Math.min(b.ram,y.special.ram)
+    b.st-=st;b.ram-=ram
+    if(st)impact+=' · −'+st+' сил'
+    if(ram)impact+=' · −'+ram+' RAM'
+   }
    b.hp=Math.max(0,b.hp-loss)
    if(has(s,32)&&b.hp>0&&b.hp<=.25*b.max&&!b.bio){med();b.bio=true}
+  }
+  if(b.hp>0&&reply.retaliation){
+   b.left=Math.max(0,b.left-reply.retaliation);out+=reply.retaliation
   }
   if(j===4&&b.round%3===0)b.mute=Number(Object.keys(active).find(n=>has(s,+n))||0)
   if(j===12&&b.round%3===0){corrupt(s,3);b.mute=-1}
   if(j===14){if(b.round%3===0)corrupt(s,4);if(b.round%4===0)b.mute=-2}
  }
+ b.last=id
  if(b.os&&!active[k]?.[0])b.os--
  if(b.breach)b.breach--
  b.ram=Math.min(x.ram,b.ram+1)
  b.left=Math.max(0,b.left-fire)
  sync()
- b.history.unshift(b.round+' · '+m.name+' '+hit+' · урон '+(out+fire)+' / получено '+loss)
+ b.history.unshift(b.round+' · '+m.name+' '+hit+' · урон '+(out+fire)+' / получено '+loss+impact)
  b.history.length=Math.min(5,b.history.length);b.round++
  if(b.hp<=0){
   incident(s,e,b.final?'operation':'boss',risk(s,g.risk),roll(s)/100)

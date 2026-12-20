@@ -80,7 +80,7 @@ function facts(s:Life){
   return outcome&&p.visits>0?[{id:Number(key),outcome}]:[]
  })
  const personalityIds=earnedTraits.flatMap((_,i)=>trait(s,i)?[i]:[])
- return {personalityIds,voices,expandedAwards:true,masters:[0,1,2,3,4].filter(i=>chapters(s,i)===3),saved100k:pendingBadge(s,8),woreFive:pendingBadge(s,9),trial:trial(s),titles:handles(s),favorite:Object.keys(r.counters).filter(k=>/^useEQ[0-9]+$/.test(k)).sort((a,b)=>r.counters[b]-r.counters[a])[0]?.slice(3)||"",economy:14,challenge:challengeMet(s),mirrorRepeat:s.legacy.archive.some(v=>v.winsB.includes('B15')),earned:s.totals.earned,careerTotal:c.shifts.reduce((v,n)=>v+n,0),friends:c.contacts.filter(p=>!p.lost&&p.bond[1]>=75).length+Object.values(r.story).filter(p=>!p.dead&&p.bond>=75).length,tiers:r.tiers,goal,winsB:r.wins,events:r.flags.filter(x=>/^(END_|final|cycleEnd)/.test(x)),born:hasT(s,35),id:identity(s),name:s.name,path:s.path,seed:s.seed,end:s.end,age:s.age,cred:s.cred,jobs:s.totals.jobs,wins:s.totals.wins,
+ return {finalRewards:true,personalityIds,voices,expandedAwards:true,masters:[0,1,2,3,4].filter(i=>chapters(s,i)===3),saved100k:pendingBadge(s,8),woreFive:pendingBadge(s,9),trial:trial(s),titles:handles(s),favorite:Object.keys(r.counters).filter(k=>/^useEQ[0-9]+$/.test(k)).sort((a,b)=>r.counters[b]-r.counters[a])[0]?.slice(3)||"",economy:14,challenge:challengeMet(s),mirrorRepeat:s.legacy.archive.some(v=>v.winsB.includes('B15')),earned:s.totals.earned,careerTotal:c.shifts.reduce((v,n)=>v+n,0),friends:c.contacts.filter(p=>!p.lost&&p.bond[1]>=75).length+Object.values(r.story).filter(p=>!p.dead&&p.bond>=75).length,tiers:r.tiers,goal,winsB:r.wins,events:r.flags.filter(x=>/^(END_|final|cycleEnd)/.test(x)),born:hasT(s,35),id:identity(s),name:s.name,path:s.path,seed:s.seed,end:s.end,age:s.age,cred:s.cred,jobs:s.totals.jobs,wins:s.totals.wins,
   levels:s.stats.reduce((v,n,i)=>v+n-base[i],0),cash:s.cash,gear:[...s.chrome.on],kids:c.kids.length,married:c.spouse>=0,
   firms:c.biz.filter(Boolean).length,home:c.home>=0,shifts:Math.max(...c.shifts),max:s.stats.filter(x=>x>=20).length,int:s.stats[3]}
 }
@@ -133,6 +133,10 @@ export function spent(t:Tree){
  }
  return sum*100
 }
+export function finalReward(events:string[]){
+ const count=new Set(events.filter(k=>/^final[1-4]$/.test(k))).size
+ return [0,8,20,36,55][count]
+}
 export function ledger(p:Profile){
  const seen=new Set<number>(),won=new Set<number>()
  let total=0
@@ -164,7 +168,9 @@ export function ledger(p:Profile){
   const gross=Object.values(parts).reduce((a,b)=>a+b,0)
   const adjusted=Math.round(gross*factor*(r.born?1.2:1))
   const challengeLP=r.economy===14&&!r.challenge?1000:2000
-  const lp=adjusted+(trialDone(r)?challengeLP:0)
+  const extra=r.finalRewards?100*finalReward(r.events):0
+  if(extra)parts['Финальные контракты']=extra
+  const lp=adjusted+extra+(trialDone(r)?challengeLP:0)
   if(trialDone(r))parts['Испытание']=challengeLP
   if(factor!==1||r.born)parts['Итог ×'+factor+(r.born?' · Born Legend ×1,2':'')]=adjusted-gross
   total+=lp
@@ -193,6 +199,7 @@ export function validateProfile(p:Profile,perks:Tree){
  for(const r of p.archive){
   check(typeof r.name==='string'&&/^[\p{L}\p{N} _.-]{1,18}$/u.test(r.name)&&typeof r.path==='string'&&Object.hasOwn(paths,r.path)&&r.id===r.seed+'-'+r.path+'-'+r.name&&!ids.has(r.id))
   for(const k of ['saved100k','woreFive'])if(r[k]!==undefined)check(typeof r[k]==='boolean')
+  if(r.finalRewards!==undefined)check(r.finalRewards===true)
   if(r.personalityIds!==undefined)check(Array.isArray(r.personalityIds)&&r.personalityIds.length<=earnedTraits.length&&r.personalityIds.every(i=>Number.isInteger(i)&&i>=0&&i<earnedTraits.length)&&new Set(r.personalityIds).size===r.personalityIds.length)
   if(r.voices!==undefined)check(Array.isArray(r.voices)&&r.voices.length<=actors.length&&r.voices.every(v=>v&&Number.isInteger(v.id)&&v.id>=0&&v.id<actors.length&&['lost','cut','close','ally','resolved','broken'].includes(v.outcome))&&new Set(r.voices.map(v=>v.id)).size===r.voices.length)
   if(r.masters!==undefined)check(Array.isArray(r.masters)&&r.masters.length<=5&&new Set(r.masters).size===r.masters.length&&r.masters.every(i=>Number.isInteger(i)&&i>=0&&i<=4))

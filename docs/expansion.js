@@ -7,10 +7,10 @@ import {deepScene} from './district.js'
 import {jobScene} from './careers.js'
 import {record as socialRecord,scene} from './social.js'
 import {equipment,actors,bosses,talent,goals,combos} from './catalog.js'
-import {incomingForecast,bossLP,rewardName,intent,gate,moves,profile,eq,attr} from './combat.js'
+import {pattern,incomingForecast,bossLP,rewardName,intent,gate,moves,profile,eq,attr} from './combat.js'
 import {liveSteps,wealth,rarityCounts,lesson,allowed,progress,complete,meet} from './goals.js'
-import {ledger,spent,nodes,branches,endings,badges,pendingBadge,identity} from './legacy.js'
-import {scenes,operations,finales,canFinal,cycle,fate,odds,dispatch} from './campaign.js'
+import {finalReward,ledger,spent,nodes,branches,endings,badges,pendingBadge,identity} from './legacy.js'
+import {finalPlan,scenes,operations,finales,canFinal,cycle,fate,odds,dispatch} from './campaign.js'
 import {paths,attributes,actions} from './content.js'
 import {repGain,has,hasT,deck,sets,set,cy,risk,rescue,did,earned,maxLevel} from './rules.js'
 import {metrics,gear} from './chrome.js'
@@ -101,16 +101,19 @@ export function required(s){
  const b=r.battle
  if(!b)return ''
  const y=intent(s),x=profile(s),g=bosses[b.i],hidden=b.i===13
- const raw=incomingForecast(s),guard=incomingForecast(s,true)
+ const raw=incomingForecast(s),guard=incomingForecast(s,true),skill=y.special,choices=moves(s)
  return panel('Бой / '+g.id+' · Ход '+b.round,`<article class="duel">
  <small>ФАЗА 0${y.phase} · ${b.final?'ФИНАЛ':'ТИР '+g.tier}</small><h2>${g.name}</h2>
  ${hidden?'<p>Физический иммунитет · Q05 пробивает защиту на 4 действия</p>':line('Противник',b.left+' / '+b.top)+'<progress value="'+b.left+'" max="'+b.top+'"></progress>'}
- <div class="telegraph">${y.digital?'Сетевой удар':'Физическая атака'} ${hidden?'':'· сила '+Math.round(y.raw)} ${y.warning}<small>${warn(s,b.i)}${b.mute?' · Подавление активно':''}</small></div>
- ${hidden||b.deal?'':'<div class="duelForecast"><span>Попадание врага <b>'+raw.chance+'%</b></span><span>Без блока <b>'+raw.min+'…'+raw.max+' HP</b></span><span>С блоком <b>'+guard.min+'…'+guard.max+' HP</b></span></div><small>Защита врага · броня '+y.armor+' · сеть '+y.res+' · твоя '+(y.digital?'цифровая защита ':'броня ')+raw.armor+'</small>'}
+ ${b.deal?'':`<div class="bossMove ${skill.wait?'':'now'}"><b>${skill.name} · ${skill.wait?'ход '+(b.round+skill.wait):'СЕЙЧАС'}</b>
+ <small>+${skill.bonus}% к силе удара${skill.cost?' · при попадании '+skill.cost:''}</small>
+ <span>Ответ · ${skill.hint}</span><small>${!skill.wait&&!choices.some(v=>v.responds&&!v.lock)?'Ответ недоступен. Блок всё ещё снижает урон.':'Ответ отменяет усиление и потерю сил или RAM от приёма. Сила удара −30%.'}${y.nextGate&&!hidden?' Следующая фаза при '+y.nextGate+'% HP.':''}</small></div>`}
+ <div class="telegraph">${y.digital?'Сетевой удар':'Физическая атака'} ${hidden?'':'· сила '+Math.round(raw.raw)} ${y.warning}<small>${warn(s,b.i)}${b.mute?' · Подавление активно':''}</small></div>
+ ${hidden||b.deal?'':'<div class="duelForecast"><span>Попадание врага <b>'+raw.chance+'%</b></span><span>Без ответа <b>'+raw.min+'…'+raw.max+' HP</b></span><span>С блоком <b>'+guard.min+'…'+guard.max+' HP</b></span></div><small>Защита врага · броня '+y.armor+' · сеть '+y.res+' · твоя '+(y.digital?'цифровая защита ':'броня ')+raw.armor+'</small>'}
  <div class="meters">${[['HP',b.hp,b.max],['Силы',b.st,x.st],['RAM',b.ram,x.ram]].map(([name,v,m])=>`<div>${name} <b>${v}/${m}</b><progress max="${m}" value="${v}"></progress></div>`).join('')}</div>
  <small>${eq[r.slots.primary]?.[1]||'Кулаки'} · ${b.os?'ОС '+b.os+' ход. · ':''}Заражение ${r.corrupt}%</small>
  ${b.history.length?'<p class="gold">'+b.history[0]+'</p>':''}
- </article>${grid(moves(s).map(v=>action('fight:'+v.id,v.name,v.lock||[(v.st?v.st+' сил':''),(v.ram?v.ram+' RAM':''),v.desc].filter(Boolean).join(' · '),!!v.lock)).join(''))}
+ </article>${grid(choices.map(v=>action('fight:'+v.id,(v.responds?'↳ Ответ · ':'')+v.name,v.lock||[(v.st?v.st+' сил':''),(v.ram?v.ram+' RAM':''),v.desc].filter(Boolean).join(' · '),!!v.lock)).join(''))}
  ${details('Журнал боя',b.history.map(v=>'<p>'+v+'</p>').join(''))}`)
 }
 const causes={boss:'Гибель в бою',operation:'Гибель в финале',deal:'Сделка',escape:'Отъезд',retire:'Уход на покой',age:'Старость',install:'Сбой установки',overload:'Киберпсихоз',gig:'Гибель на заказе',legend:'Легенда'}
@@ -191,11 +194,11 @@ export function page(s,key,branch){
   body=card('Контур · NET '+r.net+'/6',`<p>Заражение ${r.corrupt}% · ${deck(s)?'Кибердек подключён':'Для развития NET нужен кибердек'}</p>${deck(s)?'':button('decks','Кибердеки · от 600 €$')}<small>NET с 16 лет · остальные операции с 18 · 1 AP. При неудаче стресс растёт. Задания наставников в «Историях» ускоряют прокачку. Для нового этапа повтори попытку.</small>`)+
   card('Break the Cycle',did(s,'cycleDone')?fate.find((v,i)=>did(s,'cycleEnd'+i)):r.story[0]?.bond<0?'Контакт потерян':r.story[0]?cycle[r.counters.cycle||0]:jump('people')+'<small>Познакомься с Дэвидом при Cred 15</small>')+
   card('Операции',ops.sort((a,b)=>Number(b.ready)-Number(a.ready)).map(o=>action('op:'+o.id,o.label+' · '+pct(o.p),[o.need,o.i>=0?attributes[o.i]+' '+attr(s)[o.i]+' / '+o.d:'',o.cost?cash(o.cost):''].filter(Boolean).join(' · '),!o.ready)).join('')||'Все выполнены')+
-  card('Финальные контракты',finales.map((name,i)=>button('confirm:final:'+i,name,did(s,'final'+(i+1))?'Завершено':['Коды штаба · Cred 70','Canto · NET 5','Архив · Cred 60',r.wins.includes('B13')?'Уже побеждён в этой жизни':'Cred 50 или коды штаба'][i],!canFinal(s,i))).join(''))+
+  card('Финальные контракты','<p>Завершено · '+finales.filter((_,i)=>did(s,'final'+(i+1))).length+'/4 · +'+finalReward(r.flags)+' LP</p><small>За 1 / 2 / 3 / 4 победы в этой жизни всего 8 / 20 / 36 / 55 LP после множителей. Для первых трёх контрактов выбери подход перед стартом.</small>'+finales.map((name,i)=>button('confirm:final:'+i,name,did(s,'final'+(i+1))?'Завершено':['Коды штаба · Cred 70','Canto · NET 5','Архив · Cred 60',r.wins.includes('B13')?'Уже побеждён в этой жизни':'Cred 50 или коды штаба'][i],!canFinal(s,i))).join(''))+
   details('Саботаж · 1 AP',grid(factions.map((v,i)=>action('enemy:'+i,v+' · '+s.city.rep[i],'−30 репутации · +25 HEAT',!s.ap||s.age<36)).join('')))
  }
  if(key==='arena'){
-  body=card('Легендарные противники','<p>С 18 лет · 1 AP. Оружие и импланты выдаются на текущую жизнь. LP поступят после финала.</p>'+grid(jump('gear')+jump('ops')))+bosses.map((g,i)=>card('<span id="boss-'+i+'">'+g.name+'</span>','<small>'+enemies[i]+(i===6?' · TECH 15 или сканер снимает штраф точности':i===14?' · повторная победа 120 LP':i===13?' · Q05 снижает защиту на 65 на 4 действия':'')+'</small><p class="gold">'+bossLP(s,i)+' LP · '+rewardName(i)+'</p>'+(i!==13&&r.slots.gadget==='EQ08'?'<p>Слабость · '+(g.stats[2]>g.stats[3]?'цифровая':'физическая')+'</p>':'')+(r.wins.includes(g.id)?'<p class="green">Побеждён</p>':button('confirm:boss:'+i,'Вступить в бой',warn(s,i),!gate(s,i))))).join('')
+  body=card('Легендарные противники','<p>С 18 лет · 1 AP. Оружие и импланты выдаются на текущую жизнь. LP поступят после финала.</p>'+grid(jump('gear')+jump('ops')))+bosses.map((g,i)=>card('<span id="boss-'+i+'">'+g.name+'</span>','<p class="gold">'+pattern(i).name+' · каждый '+pattern(i).period+'-й ход</p><small>Ответ · '+pattern(i).hint+'</small><small>'+enemies[i]+(i===6?' · TECH 15 или сканер снимает штраф точности':i===14?' · повторная победа 120 LP':i===13?' · Q05 снижает защиту на 65 на 4 действия':'')+'</small><p class="gold">'+bossLP(s,i)+' LP · '+rewardName(i)+'</p>'+(i!==13&&r.slots.gadget==='EQ08'?'<p>Слабость · '+(g.stats[2]>g.stats[3]?'цифровая':'физическая')+'</p>':'')+(r.wins.includes(g.id)?'<p class="green">Побеждён</p>':button('confirm:boss:'+i,'Вступить в бой',warn(s,i),!gate(s,i))))).join('')
  }
  if(key==='people'){
   const feed=headlines(s),friend=sponsor(s)
@@ -215,10 +218,18 @@ export const exitChoices=s=>(s.run.legend?button('confirm:legend','Заверш�
 export function confirmation(s,id){
  const [key,arg]=id.split(':'),i=+arg
  let msg='Действие необратимо.'
+ if(key==='final'&&i<3){
+  const protection=rescue(s)
+  return '<h3>'+finales[i]+'</h3><p>Выбери подход. Нажатие запускает операцию.</p>'+[false,true].map(prep=>{
+   const f=finalPlan(s,i,prep)
+   const fatal=protection?protection+' · при провале защита будет израсходована':'Смерть при провале · '+f.fatal+'% · за попытку до помощи друзей · '+Number(((100-f.chance)*f.fatal/100).toFixed(2))+'%'
+   return button('yes:'+id+(prep?':prep':''),f.title+' · '+f.ap+' AP',attributes[f.stat]+' '+attr(s)[f.stat]+' · успех '+pct(f.chance)+'<br>'+fatal+(s.ap<f.ap?'<br>Не хватает AP':''),!f.ready)
+  }).join('')+'<small>Победа откроет статус легенды. Можно продолжать жизнь.</small>'+button('close','Назад')
+ }
  if(key==='boss'||key==='final'){
-  const boss=key==='boss'||i===3
-  msg=(key==='boss'?bosses[i].name:finales[i])+' · 1 AP. '+(boss?warn(s,key==='boss'?i:12):'Успех '+odds(s,[1,3,4][i],18)+'%. При провале риск смерти '+(rescue(s)||risk(s,55+i*10)+'%'))+'. После победы можно продолжать.'
-  if(!boss)msg+=' Риск смерти за попытку до помощи друзей · '+(rescue(s)?0:Number(((100-odds(s,[1,3,4][i],18))*risk(s,55+i*10)/100).toFixed(2)))+'%.'+(rescue(s)?' Провал израсходует защиту.':'')
+  const target=key==='boss'?i:12
+  msg=(key==='boss'?bosses[i].name:finales[i])+' · 1 AP. '+warn(s,target)+'. После победы можно продолжать. '+pattern(target).name+' · ответ — '+pattern(target).hint+'.'
+  if(key==='final')msg+=' Победа даст статус легенды и войдёт в зачёт финальных контрактов.'
   if(key==='boss'&&i===12)msg+=' Победа здесь закроет финальный контракт со Смэшером до следующей жизни. Для статуса легенды заходи через «Операции».'
  }
  if(['legend','retire','escape'].includes(key))msg='Жизнь завершится. '+endPreview(s,id)

@@ -449,3 +449,8 @@ dialog:has(.rtDraft)>button.primary{margin:0;flex-shrink:0}
 .duelForecast{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:10px 0;padding:10px 0;border-block:1px solid #47313f;font-size:12px;line-height:1.35;color:#d9c9d6}
 .duelForecast b{display:block;color:#ffca76;font-size:14px}
 .duelForecast span:last-child b{color:#74e9cf}
+.bossMove{margin:10px 0;padding:10px 12px;border-left:3px solid #6eaebe;background:#11222e;line-height:1.35}
+.bossMove.now{border-color:#ff655e;background:#301722}
+.bossMove.now b{color:#ff998b}
+.bossMove span{display:block;color:#89edda;margin-top:6px;font-weight:700}
+.bossMove small{display:block;margin-top:3px;font-size:13px;color:#d1d6e0}

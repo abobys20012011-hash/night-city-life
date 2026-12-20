@@ -8,7 +8,7 @@ import {actors,goals,bosses,equipment} from './catalog.ts'
 import {attr,eq,enter,gate,fight} from './combat.ts'
 import {diplomacy,repGain,did,flag,inc,has,hasT,deck,clamp,earned,roll,risk,unlock,give,netPower,stressCost,injureChance,xpRate,maxLevel} from './rules.ts'
 import {gain,need,dispatch as base,incident,ageRisk,preview,heal,offer,ceiling} from './engine.ts'
-import {rememberBadges,settle,upgrade} from './legacy.ts'
+import {finalReward,rememberBadges,settle,upgrade} from './legacy.ts'
 import {check,actions,attributes} from './content.ts'
 import {lesson,drawGoals,progress,allowed,choose,sc,meet,updateGoal} from './goals.ts'
 import {rank,team,ledger} from './city.ts'
@@ -125,13 +125,32 @@ export function operations(s){
 export const canFinal=(s,i)=>s.age>=36&&s.ap&&[
  did(s,'raid')&&s.cred>=70,deck(s)&&s.run.net>=5&&has(s,10),did(s,'data')&&s.cred>=60,gate(s,12)
  ][i]&&!did(s,'final'+(i+1))
-function operation(s,i,e){
+const routes=[
+ [['Пройти под огнём',1],['Обойти посты через техэтаж',2]],
+ [['Прямое подключение',3],['Собрать изолированный контур',2]],
+ [['Выманить на встречу',4],['Перехватить кортеж',1]]
+] as const
+export function finalPlan(s,i,prepared=false){
+ check(Number.isInteger(i)&&i>=0&&i<3)
+ const [title,stat]=routes[i][Number(prepared)]
+ const ap=prepared?2:1
+ const chance=odds(s,stat,prepared?16:18)
+ const fatal=risk(s,55+i*10-(prepared?20:0))
+ return {title,stat,ap,chance,fatal,ready:!!canFinal(s,i)&&s.ap>=ap}
+}
+function operation(s,i,e,prepared){
  check(canFinal(s,i))
- if(i===3)return enter(s,12,4)
- const r=s.run
- s.ap--
- if(roll(s)<odds(s,[1,3,4][i],18)){flag(s,'final'+(i+1));r.legend=true;r.msg='Финальный контракт выполнен. Статус легенды сохранён.'}
- else{incident(s,e,'operation',risk(s,55+i*10),roll(s)/100);r.msg=e.saved||(!s.end?'Провал · ты выжил':'Операция провалена')}
+ if(i===3){check(!prepared);return enter(s,12,4)}
+ const r=s.run,plan=finalPlan(s,i,prepared)
+ check(plan.ready)
+ s.ap-=plan.ap
+ if(roll(s)<plan.chance){
+  flag(s,'final'+(i+1));r.legend=true
+  r.msg=finales[i]+' · '+plan.title+' · успех. Статус легенды. За финальные контракты в конце жизни +'+finalReward(r.flags)+' LP всего.'
+ }else{
+  incident(s,e,'operation',plan.fatal,roll(s)/100)
+  r.msg=plan.title+' · '+(!s.end?'Провал · ты выжил':'Операция провалена')
+ }
 }
 function contact(s,i,betray){
  const r=s.run
@@ -198,7 +217,7 @@ function extra(s,key,e){
  if(act==='fund')return fund(s,i)
  if(act==='p2')return project(s,key)
  if(act==='boss')return enter(s,i)
- if(act==='final')return operation(s,i,e)
+ if(act==='final'){check(/^final:[0-3](:prep)?$/.test(key));return operation(s,i,e,slot==='prep')}
  if(act==='legend'){check(r.legend);s.end='legend';return}
  if(act==='escape'){check(r.active==='SK07'&&progress(s,'SK07').slice(0,4).every(Boolean));s.end='escape';return}
  if(act==='lesson'){
