@@ -72,3 +72,24 @@ test('benefit window, actual clinic fee, chrome purchases, housing, gear, pensio
  const a=setup(1,30);a.age=99;assert.equal(budget(a).pension,0);a.age++
  const b=budget(a);assert.equal(b.pension,1200);assert.equal(save(dispatch(a,{type:'turn'})).cash,a.cash+b.pension-b.due)
 })
+test('Dogtown patrol, faction, shift lock and promotions',()=>{
+ const s=setup(10,0)
+ assert.throws(()=>work(s,10))
+ s.city.place=6
+ const a=save(work(s,10))
+ assert.equal(a.city.rep[16],4);assert.equal(a.city.career,10)
+ assert.throws(()=>work(a,3));assert.equal(job(s,10).name,'Щенок')
+ for(const [n,name] of [[3,'Пёс'],[8,'Гончая'],[16,'Цербер']]){
+  s.city.shifts[10]=n;assert.equal(job(s,10).name,name)
+ }
+ for(const n of [1,3,6,14]){
+  s.city.shifts[10]=n
+  const b=save(work(s,10));assert(jobScene(b).options.length>=2)
+  save(choose(b))
+ }
+})
+test('old city arrays retain previous faction reputation and career',()=>{
+ const s=setup(8,4);s.city.shifts.pop();s.city.rep.pop();s.city.rep[8]=33
+ const b=save(s);assert.equal(b.city.rep[8],33);assert.equal(b.city.rep[16],0)
+ assert.equal(b.city.shifts[8],4);assert.equal(b.city.shifts[10],0)
+})

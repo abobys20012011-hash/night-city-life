@@ -23,7 +23,7 @@ export const scenes=[
  ['Бесхозный сейф','Дилер предлагает разделить находку. Замок ещё под током.',['Обесточить',2,10],['Вскрыть вручную',0,10],['Взять долю',-1]],
  ['Красная линия','Сигнал проходит прямо в зрительный нерв. До перегрузки пара секунд.',['Изолировать ядро',3,18],['Разомкнуть контур',2,17],['Сжечь буфер',-1]],
  ['Дрон на хвосте','Над улицей гудят винты. Патруль перекрывает квартал.',['Уйти дворами',1,12],['Подменить приказ',4,13],['Сдаться патрулю',-1]]]
-export const odds=(s,i,d)=>i<0?100:clamp(Math.round(55+5*(attr(s)[i]-d)+diplomacy(s,i)-Math.floor(s.stress/20)),5,98)
+export const odds=(s,i,d)=>i<0?100:clamp(Math.round(61+4*(attr(s)[i]-d)+diplomacy(s,i)-Math.floor(s.stress/20)),5,98)
 function encounter(s,k){
  const r=s.run
  r.encounter={id:s.age+'-'+inc(s,'enc'),k,choices:scenes[k].slice(2).map(([label,i,d])=>({label,i,d:d||0,p:odds(s,i,d)}))}
@@ -223,7 +223,7 @@ function extra(s,key,e){
   else{s.stress=clamp(s.stress+stressCost(s,5));r.msg='Неудача · '+o.label}
   return
  }
- if(act==='enemy'){check(s.ap&&s.age>=36&&i>=0&&i<=15);s.ap--;s.city.rep[i]=clamp(s.city.rep[i]-30,-100);s.city.heat=clamp(s.city.heat+25);return}
+ if(act==='enemy'){check(s.ap&&s.age>=36&&i>=0&&i<=16);s.ap--;s.city.rep[i]=clamp(s.city.rep[i]-30,-100);s.city.heat=clamp(s.city.heat+25);return}
  if(act==='shop'){
   const price=Number(eq[arg]?.[4]);check(price>0&&s.cash>=price&&!r.items.includes(arg)&&s.age>=32)
   s.cash-=price;give(s,arg);return
@@ -274,7 +274,7 @@ export function dispatch(old,c){
   else if(c.type==='turn'&&old.city.heat>=80)encounter(s,5)
   else if(c.type==='turn'&&s.age>=32&&s.age%7===0)encounter(s,roll(s)<10*(1+.2*hasT(s,15)+hasT(s,39))?3:s.city.place===7?0:1+s.age%2)
  }
- if(c.type==='city'&&/^job[0-9]$/.test(c.id)&&!blocked(s))afterShift(s)
+ if(c.type==='city'&&/^job(?:[0-9]|10)$/.test(c.id)&&!blocked(s))afterShift(s)
  if(c.type==='gig'||c.type==='turn')aid(s,s.log[0])
  track(s,old,c)
  if(!s.end)evolve(s,old,c)

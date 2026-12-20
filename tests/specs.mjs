@@ -69,3 +69,24 @@ test('feedback requires deck and mastery and survives a save',()=>{
  const a=dispatch(s,{type:'extra',id:'fight:feedback'})
  assert.deepEqual(decode(encode(a,1)),a)
 })
+import {letter} from '../src/living.ts'
+test('generator uses TECH 8 and BODY 3 at playable odds',()=>{
+ const s=fresh();s.stats=[3,3,8,3,3];s.stress=0
+ s.run.story[0]={};s.run.mail=[{i:0,kind:'task2'}];s.run.encounter={i:0,kind:'task2'}
+ const opts=letter(s).options
+ assert.deepEqual(opts.map(x=>x.j),[2,0])
+ assert.deepEqual(opts.map(x=>x.chance),[62,42])
+})
+test('all upper tiers grant TECH xp on failure and victory',()=>{
+ for(let tier=3;tier<=6;tier++){
+  const results=new Set()
+  for(let seed=1;seed<100&&results.size<2;seed++){
+   const s=fresh(seed);s.stats.fill(8);const id='forge'+tier
+   const t=dispatch(s,{type:'gig',id})
+   const e=t.log[0];results.add(e.won)
+   assert(e.xp>0);assert(t.xp[2]>s.xp[2]||t.stats[2]>8)
+   assert.equal(practice(t,2),e.won?2:0);assert.deepEqual(decode(encode(t,1)),t)
+  }
+  assert.equal(results.size,2)
+ }
+})

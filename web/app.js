@@ -26,7 +26,7 @@ import {encode,decode} from './save.js'
 import {openStore,write,originalSave} from './store.js'
 import {ru as t} from './ru.js'
 const $=s=>document.querySelector(s),main=$('main'),modal=$('dialog'),status=$('#status'),file=$('#file')
-for(const [id,n] of Object.entries(contracts))stories[id]=[n,['Защитить караван от перехвата','Доставить груз через границу','Добыть архив, не оставив следов','Закрыть сделку в башне'][gigs[id].kind]]
+for(const [id,n] of Object.entries(contracts))stories[id]=[n,gigs[id].brief||['Защитить караван от перехвата','Доставить груз через границу','Добыть архив, не оставив следов','Закрыть сделку в башне'][gigs[id].kind]]
 const icons={
  settings:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8M7 4h4v4H7zM13 10h4v4h-4zM9 16h4v4H9z',
  ok:'m5 12 4 4L19 6',close:'M5 5l14 14M19 5 5 19'
@@ -134,15 +134,15 @@ const reason=g=>({hurt:'Нужно лечение',age:'С '+g.age+' лет',cre
 const payout=g=>money(g.min).slice(0,-3)+'–'+money(g.max)
 function board(){
  const all=Object.keys(gigs).map(id=>offer(s,id))
- const shown=all.filter(g=>(kind<0||g.kind===kind)&&(!tier||tier===g.tier)&&(!available||!g.reason))
+ const shown=all.filter(g=>(kind<0||g.kind===kind||kind===4&&g.i===2)&&(!tier||tier===g.tier)&&(!available||!g.reason))
  const chip=(id,title,on)=>'<button data-do="'+id+'" aria-pressed="'+on+'">'+title+'</button>'
  return jobs2(s)+`<div class="row"><h2>Заказы</h2><small>Доступно ${all.filter(g=>!g.reason).length} из ${all.length}</small></div>
  <p>${years(s)<16?'Первые заказы откроются в 16 лет. Пока можно изучить условия.':'За успех получаешь деньги и Street Cred. За попытку — опыт.'}</p>
- <div class="filters">${['Все',...kinds].map((k,i)=>chip('kind'+i,k,kind===i-1)).join('')}</div>
+ <div class="filters">${['Все',...kinds,'XP TECH'].map((k,i)=>chip('kind'+i,k,kind===i-1)).join('')}</div>
  <div class="filters">${['Тир','I','II','III','IV','V','VI'].map((k,i)=>chip('tier'+i,k,tier===i)).join('')}${chip('available','Доступные',available)}</div>
  <div class="jobs">${shown.map(g=>`<button class="job" data-do="open-${g.id}">
  <small class="row"><span>${['','I','II','III','IV','V','VI'][g.tier]} / ${kinds[g.kind]}</span><span>${g.ap} AP</span></small>
- <span class="jobcore"><span><strong>${stories[g.id][0]}</strong><small>${attributes[g.i]} + ${attributes[g.j]}</small></span>
+ <span class="jobcore"><span><strong>${stories[g.id][0]}</strong><small>${attributes[g.i]} + ${attributes[g.j]} · XP → ${attributes[g.i]}</small></span>
  <span class="winbox ${chanceTone(g.chance)}"><span class="pct">${g.chance}%</span><span>УСПЕХ</span></span></span>
  ${g.rental?'<small>Аренда деки · 15% уже вычтены</small>':''}
  ${g.danger?`<span class="dangerline">Риск смерти <span>${Number(g.deathRisk.toFixed(3))}%</span></span>`:''}
@@ -174,7 +174,7 @@ function brief(id,prep=false){
  ${g.rental?'<p class="gold">Аренда деки · 15% из выплаты уже вычтены. При провале плата нулевая. Установи свою деку, чтобы получать полную сумму.</p>':''}
  ${g.tier>=3?'<p class="gold">+15% за идеальный исход'+(g.kind===2?' или полный успех с подготовкой':'')+' · один бонус сверх ставки</p>':''}
  ${g.danger&&g.tier>=3?'<p class="gold">За риск +17% · уже в выплатах</p>':''}
- <small>Идеально или успех · +${g.credGain} Cred</small><p>${stories[id][1]} · ${g.tags.join(" / ")}</p><small>Тир ${['','I','II','III','IV','V','VI'][g.tier]} · ${kinds[g.kind]} · с ${g.age} лет · ${g.cred} Cred</small>
+ <small>Идеально или успех · +${g.credGain} Cred</small><p>${stories[id][1]} · ${g.tags.map(t=>t==='fabrication'?'Инженерия':t).join(" / ")}</p><small>Тир ${['','I','II','III','IV','V','VI'][g.tier]} · ${kinds[g.kind]} · с ${g.age} лет · ${g.cred} Cred</small>
  ${s.city.partner>=0?'<p>Напарник · '+names[s.city.partner]+'. Доля 15% уже вычтена из наград. При катастрофе возможна травма.'+(g.danger?' При катастрофе риск гибели напарника 5%.':'')+(s.city.contacts[s.city.partner].bond[3]<20?' При низкой верности риск предательства 15%.':'')+'</p>':''}
  <p>Твои параметры / ориентир<br>${stat(g.i,g.req[0])} · ${stat(g.j,g.req[1])}</p>
  ${!g.reason&&!boosted.reason?btn((prep?'open-':'prep-')+id,prep?'✓ Подготовка · отменить':'Подготовка · '+(boosted.ap-gigs[id].ap)+' AP · до '+boosted.chance+'%','prepare '+chanceTone(boosted.chance)):!g.reason?'<small>Для подготовки нужен ещё 1 AP.</small>':''}
@@ -272,7 +272,7 @@ function render(top=true,scan=false){
 function navigation(){return `<nav>${['life','char','cyber','gigs','more'].map(k=>btn(k,k.toUpperCase(),(tab===k||k==='more'&&!['life','char','cyber','gigs'].includes(tab))?'active':'')).join('')}${btn('turn','+6 мес.','quick')}</nav>`}
 function draw(top,scan){
  stopScan?.()
- status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v0.8.0'
+ status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v0.8.1'
  if(top)scrollTo(0,0)
  if(!s){
   if(denied||broken){main.innerHTML='<h2>Сохранение недоступно</h2><p>Проверь доступ к хранилищу браузера. Данные не перезаписаны.</p>'+btn('settings','Сохранения');return}
@@ -379,7 +379,7 @@ document.onclick=e=>{
  if(key==='disconnect')return commit(dispatch(s,{type:'disconnect'}))
  if(key==='override')return popup('Точка невозврата','<p>Даже снятие всего хрома больше не вернёт контроль. Риск гибели до 3,25% за ход. Это решение необратимо в этой жизни.</p>'+btn('lock','Подтвердить обход','red')+btn('close','Назад'))
  if(key==='lock')return commit(dispatch(s,{type:'override'}))
- if(key==='settings')return popup('Настройки',`<p>Версия 0.8.0 · Сохранение только в этом браузере. Очистка данных и выход из приватного режима могут удалить прогресс.</p>${s?btn('export','Экспорт JSON'):''}${original?btn('raw','Экспорт до обновления'):''}${denied?'':btn('import','Импорт JSON')}${backup?btn('backup','Вернуть резервную копию'):''}${s?btn('new','Новая жизнь'):''}<p>AP — очки действий. XP — опыт атрибута. Зарплата и стресс пока тестовые. Переносимость снижает нагрузку, совместимость повышает шанс установки. Лимиты TECH и COOL учитывают таланты без бонусов хрома.</p>`)
+ if(key==='settings')return popup('Настройки',`<p>Версия 0.8.1 · Сохранение только в этом браузере. Очистка данных и выход из приватного режима могут удалить прогресс.</p>${s?btn('export','Экспорт JSON'):''}${original?btn('raw','Экспорт до обновления'):''}${denied?'':btn('import','Импорт JSON')}${backup?btn('backup','Вернуть резервную копию'):''}${s?btn('new','Новая жизнь'):''}<p>AP — очки действий. XP — опыт атрибута. Зарплата и стресс пока тестовые. Переносимость снижает нагрузку, совместимость повышает шанс установки. Лимиты TECH и COOL учитывают таланты без бонусов хрома.</p>`)
  if(key==='new')return popup('Начать заново?',`<p>Legacy сохраняется. За прерванную жизнь LP не начисляются. При создании нового персонажа текущая жизнь перейдёт в резервную копию и заменит предыдущий резерв. Экспортируй важные сохранения заранее.</p>${btn('choose','Выбрать путь','primary')}`)
  if(key==='choose'){modal.close();scrollTo(0,0);return choose()}
  if(key==='replay')return render(true,true)

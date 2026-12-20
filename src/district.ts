@@ -94,7 +94,7 @@ export function deepScene(s){
  const text=ops?raids[i][3][stage]+'. Срывы '+miss+'/2. Награда '+raids[i][2].toLocaleString('ru-RU')+' €$ и 8 Cred.':enemy?'Враг вернулся. Имплант · '+cyber[n.nem-1]+'. Побед над ним · '+(n.beaten||0)+'. После четвёртой встречи охота закончится.':cases[i][stage+1]+' Награда · '+cases[i][3]+'.'
  const diff=ops?[13,10,16,15][i]+miss:enemy?8+n.nem*2+Math.min(2,n.beaten||0):8+stage*2
  const actions=ops?approaches[stage]:enemy?approaches[n.nem%4]:responses[i].slice(stage*2,stage*2+2)
- const options=actions.map(([title,j])=>({title,j,chance:clamp(58+diplomacy(s,j)+5*(effective(s,j)-diff)+(property(s,1)&&ops&&(j===3||j===2)?8:0)-Math.floor(s.stress/20),5,96),hint:ops?'Провал · −12 HP, +10 HEAT, второй срыв завершит дело':enemy?'Победа · 5000 €$ за ранг. Провал · −12 HP и +10 HEAT':'Провал · −8 HP. Два провала лишат награды'}))
+ const options=actions.map(([title,j])=>({title,j,chance:clamp(61+diplomacy(s,j)+4*(effective(s,j)-diff)+(property(s,1)&&ops&&(j===3||j===2)?8:0)-Math.floor(s.stress/20),5,96),hint:ops?'Провал · −12 HP, +10 HEAT, второй срыв завершит дело':enemy?'Победа · 5000 €$ за ранг. Провал · −12 HP и +10 HEAT':'Провал · −8 HP. Два провала лишат награды'}))
  options.push({title:ops?'Прервать операцию':enemy?'Уйти через посредника':'Закрыть историю',j:-1,chance:100,hint:ops?'AP не вернутся. Повтор через полгода':enemy?'Потеря до 3000 €$, враг станет сильнее':'Без награды, навсегда в этой жизни'})
  return {title,tag,text:(stage?(s.run.encounter.last===1?'Прошлый этап пройден. ':'Срыв на прошлом этапе. '):'')+text,options}
 }

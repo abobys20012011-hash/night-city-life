@@ -33,7 +33,7 @@ test('44 arcs, 132 scenes, no safe option for netrunner, three outcomes',()=>{
    s.run.rng=f===1?1800:0
    s.xp.fill(0);s.stats=[3,10,10,19,3]
    const {options,text}=scene(save(s));seen.add(text)
-   if(n===1){assert.equal(options.length,2);assert(options.every(o=>o.chance<100));if(i%4===0){assert.deepEqual(options.map(o=>o.j),[0,4]);assert(options.every(o=>o.chance<15))}assert.throws(()=>choose(s,2))}
+   if(n===1){assert.equal(options.length,2);assert(options.every(o=>o.chance<100));if(i%4===0){assert.deepEqual(options.map(o=>o.j),[0,4]);assert(options.every(o=>o.chance>=20&&o.chance<=40))}assert.throws(()=>choose(s,2))}
    s.stats.fill(19)
    s=save(choose(s,f===1&&n!==1?options.findIndex(o=>o.mode==='leave'):0))
    if(s.run.story[i].finish)break

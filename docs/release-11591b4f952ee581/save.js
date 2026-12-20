@@ -32,6 +32,10 @@ export function decode(raw       )     {
  check(checksum===hash(JSON.stringify(data))&&((data.schemaVersion===8&&data.contentVersion===6&&[11,12,13].includes(data.balanceVersion))||(data.schemaVersion===1&&data.contentVersion===1&&[1,2].includes(data.balanceVersion))||(data.schemaVersion===2&&data.contentVersion===2&&[3,4].includes(data.balanceVersion))||(data.schemaVersion===3&&data.contentVersion===2&&data.balanceVersion===5)||(data.schemaVersion===4&&data.contentVersion===2&&data.balanceVersion===6)||(data.schemaVersion===5&&data.contentVersion===3&&data.balanceVersion===7)||(data.schemaVersion===6&&data.contentVersion===4&&[8,9].includes(data.balanceVersion)))&&integer(data.revision,1e12)&&integer(data.savedAt,1e15))
  check(!/[<>]/.test(JSON.stringify(data.state)))
  const s     =data.state
+ if(data.schemaVersion>=6&&s.city?.rep?.length===16&&s.city?.shifts?.length===10){
+  s.city.rep.push(0)
+  s.city.shifts.push(0)
+ }
  if(data.schemaVersion===8){validateProfile(s.legacy,s.perks);validateRun(s)}
  if(data.schemaVersion===1){
   check(!('cred' in s)&&!('completed' in s))

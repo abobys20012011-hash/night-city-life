@@ -112,7 +112,7 @@ export function deliver(s){
 const current=s=>s.run.mail?.find(m=>m.i===s.run.encounter.i&&m.kind===s.run.encounter.kind)
 export function letter(s){
  const {kind,i,at,other}=current(s),p=s.run.story[i],options=[]
- const add=(title,j,hint)=>options.push({title,j,hint,chance:j<0?100:clamp(52+diplomacy(s,j)+6*(attr(s)[j]-(kind==='task5'?17:12))+5*built(s,0)-Math.floor(s.stress/15),5,95)})
+ const add=(title,j,hint)=>options.push({title,j,hint,chance:j<0?100:clamp(62+diplomacy(s,j)+4*(attr(s)[j]-(kind==='task5'?16:8))+5*built(s,0)-Math.floor(s.stress/15),12,95)})
  let text='',tag='Эхо прошлого'
  const pay=3000+3000*(p.funds||0)+2000*(p.rank||0)
  const loss=Math.min(s.cash,6000+pay)

@@ -52,10 +52,10 @@ export function scene(s){
  const {i,type,other}=s.run.encounter,p=s.run.story[i],n=p?.chapter||0
  const trap=type==="arc"?i%4:0
  const hard=type==='danger'||type==='revenge'||type==='arc'&&n===1
- const diff=hard?14:type==='intro'?7:9+n*2
+ const diff=hard?11:type==='intro'?5:7+n*2
  const options=[]
  const add=(title,j,hint,mode='work',bonus=0)=>{
-  const chance=j<0?100:clamp(55+6*(attr(s)[j]-diff)+bonus+diplomacy(s,j)-Math.floor(s.stress/20),4,96)
+  const chance=j<0?100:clamp(62+4*(attr(s)[j]-diff)+bonus+diplomacy(s,j)-Math.floor(s.stress/20),12,96)
   options.push({title,j,hint,mode,chance})
  }
  let text=threads[i][n]

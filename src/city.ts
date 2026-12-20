@@ -4,15 +4,15 @@ import {repGain,careerXP,hasT,stressCost,teamPower,maxLevel,xpRate} from './rule
 import {check} from './content.ts'
 import {natural,mod} from './chrome.ts'
 import type {Life} from './engine.ts'
-export const factions=['Arasaka','Militech','Biotechnica','Kang Tao','Maelstrom','Tyger Claws','Valentinos','6th Street','Animals','Voodoo Boys','The Mox','Scavengers','NCPD','MaxTac','NetWatch','Aldecaldos']
+export const factions=['Arasaka','Militech','Biotechnica','Kang Tao','Maelstrom','Tyger Claws','Valentinos','6th Street','Animals','Voodoo Boys','The Mox','Scavengers','NCPD','MaxTac','NetWatch','Aldecaldos','Баргест']
 export const districts=['Watson','Westbrook','City Center','Heywood','Santo Domingo','Pacifica','Dogtown','Badlands']
-export const owners=[4,5,0,6,7,9,8,15]
-export const jobs=['Стажёр|Аналитик|Директор|Глава корпорации','Ассистент|Медтех|Риппер|Легендарный риппердок','Связной|Посредник|Правая рука|Криминальный авторитет','Механик|Технолог|Конструктор|Главный инженер','Кадет|Инструктор|Офицер|Командир','Оператор|Архивист|Сетевой архитектор|Легендарный нетраннер','Продавец|Закупщик|Владелец сети|Магнат','Водитель|Проводник|Старейшина|Глава клана','Новичок|Профи|Ветеран|Легенда города','Агент|Брокер|Куратор|Влиятельный фиксер'].map(x=>x.split('|'))
-export const industries=['Корпорация','Медицина','Криминал','Инженерия','Служба','Нетраннинг','Торговля','Клан','Наёмник','Фиксер']
-export const stats=[3,2,4,2,0,3,4,1,0,4]
+export const owners=[4,5,0,6,7,9,16,15]
+export const jobs=['Стажёр|Аналитик|Директор|Глава корпорации','Ассистент|Медтех|Риппер|Легендарный риппердок','Связной|Посредник|Правая рука|Криминальный авторитет','Механик|Технолог|Конструктор|Главный инженер','Кадет|Инструктор|Офицер|Командир','Оператор|Архивист|Сетевой архитектор|Легендарный нетраннер','Продавец|Закупщик|Владелец сети|Магнат','Водитель|Проводник|Старейшина|Глава клана','Новичок|Профи|Ветеран|Легенда города','Агент|Брокер|Куратор|Влиятельный фиксер','Щенок|Пёс|Гончая|Цербер'].map(x=>x.split('|'))
+export const industries=['Корпорация','Медицина','Криминал','Инженерия','Служба','Нетраннинг','Торговля','Клан','Наёмник','Фиксер','Баргест · Догтаун']
+export const stats=[3,2,4,2,0,3,4,1,0,4,0]
 export const heatNames=['Чисто','Наблюдение','Розыск','Преследование','Корпоративная охота','Операция MaxTac']
 export const reports=['Город без потрясений','Технопрорыв · сеть +10 п.п.','Кризис · зарплаты −20%','Война банд · рискованные смены +10 HEAT','Фестиваль · переговоры +10 п.п., без комиссии сети','Утечки · скрытность +10 п.п.','Корпоративная война · местные заказы +30%','Спортивная лига · бой +10 п.п.']
-export const local=['Проверить свет на рынке','Провести показ мод','Организовать форум','Устроить уличный матч','Запустить конвейер','Вернуть эфир на пляж','Провести ночной турнир','Сопроводить караван']
+export const local=['Проверить свет на рынке','Провести показ мод','Организовать форум','Устроить уличный матч','Запустить конвейер','Вернуть эфир на пляж','Восстановить КПП Баргеста','Сопроводить караван']
 export const fares=[60,120,160,50,70,50,110,90]
 export const danger=[2,1,0,1,2,3,4,2]
 export const news=(s:Life)=>Math.floor((((s.seed^Math.imul(s.age,0x9e3779b1))>>>0)/2**32)*8)
@@ -72,7 +72,7 @@ export function ledger(s:Life){
  })
  return {rent,commission,upkeep,lines,profit:Math.round(lines.reduce((v,x)=>v+x.gross,0)+Math.max(0,lines.reduce((v,x)=>v+x.gross,0)-upkeep)*(.15*hasT(s,51)+.3*hasT(s,54)+.1*hasT(s,56))),comfort:c.home<0?0:[1,4,8,10][c.home]+2*(s.perks.home||0)}
 }
-export const initial=()=>({home:-1,car:false,biz:[0,0,0,0],managed:[0,0,0,0],staff:[0,0,0,0],contacts:people(),partner:-1,spouse:-1,kids:[] as {born:number,parent:number,study:number}[],place:3,heat:0,rep:Array<number>(16).fill(0),career:-1,shifts:Array<number>(10).fill(0),localAt:0,shiftAt:0,travelAt:0})
+export const initial=()=>({home:-1,car:false,biz:[0,0,0,0],managed:[0,0,0,0],staff:[0,0,0,0],contacts:people(),partner:-1,spouse:-1,kids:[] as {born:number,parent:number,study:number}[],place:3,heat:0,rep:Array<number>(17).fill(0),career:-1,shifts:Array<number>(11).fill(0),localAt:0,shiftAt:0,travelAt:0})
 export type City=ReturnType<typeof initial>
 export const valid=(n:number,max:number)=>Number.isInteger(n)&&n>=0&&n<=max
 export function validateCity(s:Life){
@@ -87,9 +87,9 @@ export function validateCity(s:Life){
  check([c.spouse,c.partner].every(i=>Number.isInteger(i)&&i>=-1&&i<names.length))
  check(team(s).length<=capacity(s)&&(c.partner<0||helper(s).crew&&helper(s).injured<=s.age&&helper(s).busy!==s.age))
  check(Array.isArray(c.kids)&&c.kids.length<=3&&c.kids.every(k=>valid(k.born,s.age)&&k.born>=36&&valid(k.parent,names.length-1)&&valid(k.study,300)))
- check(valid(c.place,7)&&valid(c.heat,100)&&valid(c.career+1,10)&&typeof c.career==='number')
- check(Array.isArray(c.rep)&&c.rep.length===16&&c.rep.every(x=>Number.isInteger(x)&&Math.abs(x)<=100))
- check(Array.isArray(c.shifts)&&c.shifts.length===10&&c.shifts.every(x=>valid(x,s.age)))
+ check(valid(c.place,7)&&valid(c.heat,100)&&valid(c.career+1,11)&&typeof c.career==='number')
+ check(Array.isArray(c.rep)&&c.rep.length===17&&c.rep.every(x=>Number.isInteger(x)&&Math.abs(x)<=100))
+ check(Array.isArray(c.shifts)&&c.shifts.length===11&&c.shifts.every(x=>valid(x,s.age)))
  for(const v of [c.localAt,c.shiftAt,c.travelAt])check(valid(v,s.age))
 }
 export const clamp=(n:number,min=0)=>Math.max(min,Math.min(100,n))
@@ -120,22 +120,22 @@ export function deals(s:Life){
   add('go'+i,name,w=>{w.place=i;w.travelAt=s.age;w.heat=clamp(w.heat-5)},{
    fee:c.car?0:fee,ap:c.car&&c.travelAt!==s.age?0:1,reason:i===place?'Ты здесь':s.age<26?'С 13 лет':'',info:factions[owners[i]]+' · риск '+danger[i]+'/4 · HEAT −5'})
  })
- add('local',local[place],w=>{rep(w,f,8);w.localAt=s.age},{reason:teen||(c.localAt===s.age?'Уже выполнено':c.rep[f]<=-40?'Нужна репутация выше −40':''),pay:530+danger[place]*105,stress:Math.round((4+danger[place]*2)*.6),i:[2,4,3,0,2,3,1,1][place],xp:120,info:factions[f]+' +'+repGain(s,f,8)+' · раз за ход'})
+ add('local',local[place],w=>{rep(w,f,8);w.localAt=s.age},{reason:teen||(c.localAt===s.age?'Уже выполнено':c.rep[f]<=-40?'Нужна репутация выше −40':''),pay:530+danger[place]*105,stress:Math.round((4+danger[place]*2)*.6),i:[2,4,3,0,2,3,2,1][place],xp:120,info:factions[f]+' +'+repGain(s,f,8)+' · раз за ход'})
  factions.forEach((name,i)=>{
   const change=i>=4&&i<=11?8:i>=12&&i<=14?-10:0
   add('rep'+i,name,w=>{rep(w,i,12);w.heat=clamp(w.heat+change);if(change>0)rep(w,12,-5)},{
-   reason:teen||(c.rep[i]>=100?'Максимум':''),info:'Репутация +'+repGain(s,i,12)+(change>0?' · HEAT +8 · NCPD −5':change<0?' · HEAT −10':''),stress:2})
+   reason:teen||(i===16&&place!==6?'Только в Догтауне':c.rep[i]>=100?'Максимум':''),info:'Репутация +'+repGain(s,i,12)+(change>0?' · HEAT +8 · NCPD −5':change<0?' · HEAT −10':''),stress:2})
  })
  add('legal','Оплатить услуги посредника',w=>{w.heat=clamp(w.heat-55)},{fee:1400,reason:c.heat<40?'Доступно при HEAT от 40':'',info:'HEAT −55 · предотвращает потерю AP, если уровень упадёт ниже 60'})
  add('cool','Взять паузу',w=>{w.heat=clamp(w.heat-30)},{reason:!c.heat?'HEAT уже 0':'',info:'HEAT −30',ap:2})
  industries.forEach((name,i)=>{
-  const r=rank(s,i),risky=i===2||i===8,h=risky?(news(s)===3?25:15):0
+  const r=rank(s,i),risky=i===2||i===8||i===10,h=risky?(news(s)===3?25:15):0
   const dept=company(s,i),reliable=!risky&&c.rep[dept]>=50
   const seniority=r===3?Math.max(0,Math.min(64,c.shifts[i]-16))*285:0
   const skill=r===3?Math.max(0,s.stats[stats[i]]-8)*780:0
   const pay=Math.round(([1450,3050,6500,11500][r]+i*25+seniority+skill)*(1+.1*(s.perks.salary||0)+.25*hasT(s,51))*((s.run.counters['premium'+i]||0)>c.shifts[i]?1.1:1)*(risky?1.3:reliable?1.1:1)*(news(s)===2?.8:1))
   add('job'+i,jobs[i][r],w=>{w.career=i;w.shifts[i]++;w.shiftAt=s.age;w.heat=clamp(w.heat+h);rep(w,dept,4)},{
-   ap:2,pay,i:stats[i],xp:[180,245,345,480][r],stress:risky?10:6,reason:adult||(blockedUntil(s,i)>s.age?'Повторный найм через '+(blockedUntil(s,i)-s.age)*6+' мес.':c.shiftAt===s.age?'Смена уже прошла':c.rep[dept]<=-40?'Работодатель отказал':''),
+   ap:2,pay,i:stats[i],xp:[180,245,345,480][r],stress:risky?10:6,reason:adult||(i===10&&place!==6?'Смена только в Догтауне':blockedUntil(s,i)>s.age?'Повторный найм через '+(blockedUntil(s,i)-s.age)*6+' мес.':c.shiftAt===s.age?'Смена уже прошла':c.rep[dept]<=-40?'Работодатель отказал':''),
    info:industries[i]+(reliable?' · репутация +10% к ставке':'')+(r===3?' · за стаж и навык +'+(seniority+skill)+' €$ к ставке':'')+' · '+factions[dept]+' +'+repGain(s,dept,4)+(h?' · HEAT +'+h:'')})
  })
  c.contacts.forEach((p,i)=>{

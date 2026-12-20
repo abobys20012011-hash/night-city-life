@@ -25,8 +25,18 @@ for(let tier=3;tier<=6;tier++)for(let kind=0;kind<4;kind++){
  const id='night'+tier+kind,tag=[['nomad','badlands'],['smuggling','badlands'],['research','stealth'],['corporate']][kind]
  const tags=tier>=4&&kind===0?[...tag,'anti']:tag
  const min=[0,0,0,10500,24000,54000,125000][tier]
- gigs[id]={id,tier,kind,i:[0,1,3,4][kind],j:[1,4,2,3][kind],min,max:Math.round(min*1.6),once:false,age:18,cred:[0,0,0,20,35,55,80][tier],ap:tier<5?3:4,req:[tier*3,tier*2]}
+ gigs[id]={id,tier,kind,i:[0,1,3,4][kind],j:[[1,4,2,3],[2,3,1,0],[4,2,0,1],[3,0,4,2]][tier-3][kind],min,max:Math.round(min*1.6),once:false,age:18,cred:[0,0,0,20,35,55,80][tier],ap:tier<5?3:4,req:[tier*3,tier*2]}
  contracts[id]=[['Караван без света','Перевал','Сломанный конвой','Последняя колонна'],['Двойное дно','Слепая зона','Нулевой груз','Чужая граница'],['Снятый гриф','Тихий узел','Архив теней','Последняя копия'],['Подпись','Вне протокола','Пакет акций','Совет директоров']][kind][tier-3]
  gigs[id].tags=tags
+}
+for(const [tier,kind,j,name,brief] of [
+ [3,1,1,'Мёртвый контакт','Снять пломбу датчика и пройти между импульсами охраны.'],
+ [4,0,0,'Стальной заслон','Вернуть питание экзоскелету и удержать проход.'],
+ [5,3,4,'Заводской дефект','Доказать подмену деталей и добиться отзыва партии.'],
+ [6,2,3,'Холодный старт','Восстановить серверный контур и расшифровать журнал аварии.']
+] as const){
+ const id='forge'+tier
+ gigs[id]={...gigs['night'+tier+kind],id,i:2,j,brief,tags:['fabrication']}
+ contracts[id]=name
 }
 for(const g of Object.values(gigs))g.tags??=({grid:['research','stealth'],air:['corporate'],heron:['smuggling'],league:['nomad','badlands']})[g.id]||[]
