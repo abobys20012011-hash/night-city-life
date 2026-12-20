@@ -13,7 +13,7 @@ const start=(seed=9)=>dispatch(create(['nomad','street','corpo'][seed%3],'V',see
 const adult=(seed=9)=>{
  const a=start(seed);a.run.asked=18;a.age=a.log[0].age=40;a.cred=120;a.cash=9e6;a.stats.fill(17);a.ap=6;return a
 }
-assert.deepEqual([talent,actors,Object.keys(goals),bosses,implant,quick,equipment,combos].map(v=>v.length),[65,44,29,15,58,8,12,7])
+assert.deepEqual([talent,actors,Object.keys(goals),bosses,implant,quick,equipment,combos].map(v=>v.length),[65,44,29,15,58,8,48,7])
 for(const g of implant)assert.equal(typeof g.desc,'string')
 for(const list of sets){
  const a=adult();a.stats.fill(20);a.chrome.on=a.chrome.owned=list.map(cy);validateChrome(a);saved(a)

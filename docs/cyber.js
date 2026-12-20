@@ -39,10 +39,11 @@ export function cyber(s){
  const p=psyche(s)
  const summary=`<div class="cxsummary"><div class="row"><b>Humanity</b><span>${m.human} / ${m.max}</span></div><progress value="${m.human}" max="${m.max}"></progress>
  <div class="row"><b>Вместимость</b><span>${m.used} / ${m.limit}</span></div><progress value="${m.used}" max="${m.limit}"></progress>
+ <small>База ${m.base} · TECH +${m.tech} · Legacy +${m.legacyCap}${m.limit>m.base+m.tech+m.legacyCap?' · Бонусы +'+(m.limit-m.base-m.tech-m.legacyCap):''}</small>
  <div class="row"><b class="${p.stage>1?'gold':'green'}">${p.name}</b><span class="hazard">Приступ · ${p.risk}%</span></div>
  <details><summary>Нагрузка и терапия · +${p.combat} п.п. в бою</summary>
  <p>Нагрузка хрома −${m.load}. Временные потери −${c.loss}. При стрессе от 60 заказ с имплантами добавляет потерю 3–5 очков.</p>
- <p>Базовый лимит — 10 + 5 × TECH. Специализация Техника и стабилизатор могут увеличить его. Человечность — 100 + 2 × COOL. Бонусы хрома в лимиты не входят.</p>
+ <p>База от 10 до 35 выпадает один раз на жизнь. Каждый уровень TECH даёт +5 до множителей. Специализация Техника и стабилизатор могут увеличить его. Человечность — 100 + 2 × COOL. В Legacy можно купить до +30 вместимости на будущие жизни.</p>
  ${c.locked?'<p>Обход защиты необратим. Стадия закреплена. Риск гибели при приступе — 5%.</p>':'<p>Отдых убирает до 6 временных потерь, терапия — до 25. Снятие уменьшает нагрузку.</p>'}
  ${c.loss&&!c.locked?(s.ap&&s.cash>=300?control('therapy','Терапия · 300 €$ · 1 AP','prepare'):'<small>Для терапии нужно 300 €$ и 1 AP.</small>'):''}
  </details></div>`

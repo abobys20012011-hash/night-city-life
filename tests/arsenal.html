@@ -1,0 +1,36 @@
+<meta charset="utf-8"><pre></pre><script type=module>
+import {create} from './engine.js'
+import {dispatch} from './campaign.js'
+import {openStore,write} from './store.js'
+const log=x=>document.querySelector('pre').textContent+=x+'\n'
+const delay=()=>new Promise(r=>setTimeout(r,110))
+try{
+ if(!location.hostname.match(/^(localhost|127\.0\.0\.1)$/)||!(await (await fetch('store.js')).text()).includes('nc-gig-qa'))throw Error('Requires isolated preview')
+ await openStore()
+ const f=document.createElement('iframe');f.width=360;f.height=800;document.body.append(f)
+ const q=k=>f.contentDocument.querySelector(k)
+ const wait=async k=>{for(let i=0;i<60;i++){if(q(k))return q(k);await delay()}throw Error(k)}
+ const click=async k=>{(await wait('[data-do="'+k+'"]')).click();await delay();if(f.contentDocument.documentElement.scrollWidth>360)throw Error('overflow')}
+ const report=async word=>{
+  const d=await wait('dialog.report[open]')
+  const b=d.querySelector('.primary').getBoundingClientRect()
+  if(!d.textContent.includes(word)||b.bottom>f.clientHeight||d.scrollWidth>d.clientWidth||d.querySelector('.sheet').scrollWidth>d.querySelector('.sheet').clientWidth)throw Error('report '+word)
+  await click('close')
+ }
+ const load=()=>new Promise(resolve=>{f.onload=()=>{f.contentWindow.onerror=(m,u,l)=>log(m+" at "+u+":"+l);resolve()};f.src='./index.html'})
+ const a=dispatch(create('street','Тест',47),{type:'start'})
+ a.age=a.log[0].age=80;a.ap=6;a.run.asked=18;a.stats.fill(14);a.cred=80;a.cash=2e6
+ await write(a,true);await load();await click('more');await click('page:gear')
+ await click('arm:cat:feet');await click('arm:open:EQ41')
+ if(!q('dialog').textContent.includes('Скрытность')||q('dialog').scrollWidth>q('dialog').clientWidth)throw Error('comparison')
+ await click('x:shop:EQ41:feet');await click('arm:mode:owned')
+ await load();await click('more');await click('page:gear');await click('arm:mode:owned')
+ if((await openStore()).state.run.slots.feet!=='EQ41')throw Error('reloaded')
+ await click('arm:open:EQ41');await click('x:equip:EQ41:feet')
+ await click('arm:open:EQ41');await click('arm:sell:EQ41');await click('x:sell:EQ41')
+ await click('arm:mode:boss');await click('arm:open:EQ05');await click('track:6')
+ if(!q('.tracked')?.textContent.includes('Jinchu-Maru'))throw Error('boss')
+ await click('more');await click('page:gear');await click('arm:mode:shop')
+ log('PASS arsenal')
+}catch(e){log('FAIL '+e)}
+</script>

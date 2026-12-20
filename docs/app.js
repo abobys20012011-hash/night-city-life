@@ -1,3 +1,4 @@
+import {armoryClick,resetArmory} from './armory.js'
 import {specialPanel,advances} from './specialties.js'
 import {character,challenge,jobs2,alertCity} from './night.js'
 import {slots,current,start,editSlot,step,cancel} from './routines.js'
@@ -170,6 +171,7 @@ function brief(id,prep=false){
  const boosted=offer(s,id,true)
  const stat=(i,n)=>attributes[i]+' '+effective(s,i)+' / '+n
  popup(stories[id][0],`<div class="chanceTop"><div class="${chanceTone(g.chance)}"><small>Полный успех</small><span class="pct">${g.chance}%</span></div><div class="fatal"><small>Риск смерти</small>${g.danger?Number(g.deathRisk.toFixed(3)):0}%</div></div>
+ ${g.outfit?'<p class="cyan">Экипировка · +'+g.outfit+' п.п. к шансу · уже учтено</p>':''}
  ${g.spec?'<p class="cyan">Специализация · +3 п.п. к шансу'+(g.silent?' · −1 AP':g.cut?' · +'+g.cut+'% к выплате':'')+' · уже учтено</p>':''}
  ${g.rental?'<p class="gold">Аренда деки · 15% из выплаты уже вычтены. При провале плата нулевая. Установи свою деку, чтобы получать полную сумму.</p>':''}
  ${g.tier>=3?'<p class="gold">+15% за идеальный исход'+(g.kind===2?' или полный успех с подготовкой':'')+' · один бонус сверх ставки</p>':''}
@@ -272,7 +274,7 @@ function render(top=true,scan=false){
 function navigation(){return `<nav>${['life','char','cyber','gigs','more'].map(k=>btn(k,k.toUpperCase(),(tab===k||k==='more'&&!['life','char','cyber','gigs'].includes(tab))?'active':'')).join('')}${btn('turn','+6 мес.','quick')}</nav>`}
 function draw(top,scan){
  stopScan?.()
- status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v0.8.1'
+ status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v0.8.5'
  if(top)scrollTo(0,0)
  if(!s){
   if(denied||broken){main.innerHTML='<h2>Сохранение недоступно</h2><p>Проверь доступ к хранилищу браузера. Данные не перезаписаны.</p>'+btn('settings','Сохранения');return}
@@ -309,7 +311,7 @@ async function commit(next,replace=false,scan=false,quiet=false){
   s=next;broken=false;
   clearTimeout(timer)
   $('#notice').textContent=''
-  if(top){resetCyber();$('#levels').replaceChildren();kind=-1;tier=0;available=false}
+  if(top){resetArmory();resetCyber();$('#levels').replaceChildren();kind=-1;tier=0;available=false}
   if(s.chrome.crisis||['override','disconnect'].includes(s.log[0]?.id))tab='life'
   let receipt=false
   if(!quiet&&!top&&s.active&&!s.end&&!s.chrome.crisis){
@@ -347,6 +349,7 @@ document.onclick=e=>{
  if(key==='halt'){stop=true;return}
  if(!key||busy)return
  if(running)return
+ if(key.startsWith('arm:'))return armoryClick(key,s,{popup,render})
  if(key.startsWith('rt:'))return routineClick(key)
  if(key.startsWith('track:')){
   tab='arena';modal.close();render()
@@ -379,7 +382,7 @@ document.onclick=e=>{
  if(key==='disconnect')return commit(dispatch(s,{type:'disconnect'}))
  if(key==='override')return popup('Точка невозврата','<p>Даже снятие всего хрома больше не вернёт контроль. Риск гибели до 3,25% за ход. Это решение необратимо в этой жизни.</p>'+btn('lock','Подтвердить обход','red')+btn('close','Назад'))
  if(key==='lock')return commit(dispatch(s,{type:'override'}))
- if(key==='settings')return popup('Настройки',`<p>Версия 0.8.1 · Сохранение только в этом браузере. Очистка данных и выход из приватного режима могут удалить прогресс.</p>${s?btn('export','Экспорт JSON'):''}${original?btn('raw','Экспорт до обновления'):''}${denied?'':btn('import','Импорт JSON')}${backup?btn('backup','Вернуть резервную копию'):''}${s?btn('new','Новая жизнь'):''}<p>AP — очки действий. XP — опыт атрибута. Зарплата и стресс пока тестовые. Переносимость снижает нагрузку, совместимость повышает шанс установки. Лимиты TECH и COOL учитывают таланты без бонусов хрома.</p>`)
+ if(key==='settings')return popup('Настройки',`<p>Версия 0.8.5 · Сохранение только в этом браузере. Очистка данных и выход из приватного режима могут удалить прогресс.</p>${s?btn('export','Экспорт JSON'):''}${original?btn('raw','Экспорт до обновления'):''}${denied?'':btn('import','Импорт JSON')}${backup?btn('backup','Вернуть резервную копию'):''}${s?btn('new','Новая жизнь'):''}<p>AP — очки действий. XP — опыт атрибута. Зарплата и стресс пока тестовые. Переносимость снижает нагрузку, совместимость повышает шанс установки. Лимиты TECH и COOL учитывают таланты без бонусов хрома.</p>`)
  if(key==='new')return popup('Начать заново?',`<p>Legacy сохраняется. За прерванную жизнь LP не начисляются. При создании нового персонажа текущая жизнь перейдёт в резервную копию и заменит предыдущий резерв. Экспортируй важные сохранения заранее.</p>${btn('choose','Выбрать путь','primary')}`)
  if(key==='choose'){modal.close();scrollTo(0,0);return choose()}
  if(key==='replay')return render(true,true)

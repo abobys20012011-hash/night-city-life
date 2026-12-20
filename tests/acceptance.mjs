@@ -34,7 +34,11 @@ for(const [i,ks] of sets.entries()){
 }
 const compressor=adult()
 compressor.chrome.owned=compressor.chrome.on=[9,52,44,51,18].map(cy)
-assert(plan(compressor,'CY09').reason)
+compressor.stats[2]=14
+assert(metrics(compressor).used<=metrics(compressor).limit)
+assert.match(plan(compressor,'CY09').reason,/вместимости/)
+compressor.chrome.on=[cy(9)]
+assert.equal(plan(compressor,'CY09').reason,'')
 for(const path of ['street','nomad','corpo']){
  const s=birth(path);s.run.asked=18;s.age=s.log[0].age=41
  const a=step(s,{type:'turn'})
@@ -54,6 +58,7 @@ for(const [n,k] of Object.keys(goals).entries()){
  r.tiers=[10,10,10,10,10,10];r.items=equipment.map(x=>x[0])
  a.chrome.owned=Object.keys(gear);a.chrome.on=[10,51,27,11,17].map(cy)
  if(k==='SK03'){a.chrome.on=[4,51,44,11,17].map(cy);a.chrome.loss=110;a.talents=['T0','T2','T4']}
+ if(k==='SK03'){while(a.stats[2]>1&&metrics(a).used<.9*metrics(a).limit)a.stats[2]--;assert(metrics(a).used<=metrics(a).limit)}
  if(k==='NO05')a.chrome.on=[2,21,34,37,43].map(cy)
  if(k==='GE02')a.chrome.on=[]
  if(['CO05','GE06','NO04','SK07'].includes(k)){a.chrome.on=[10,44,16].map(cy);a.genes[0]=100;a.talents=['T25','T32','T36']}

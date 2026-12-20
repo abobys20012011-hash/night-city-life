@@ -30,7 +30,7 @@ try{
  log('routine OK')
  a=(await openStore()).state;a.run.auto=null;a.run.cursor=null;a.age=a.log[0].age=80;a.ap=6;a.cred=95;a.stats.fill(19);a.run.asked=18;a.cash=7200000
  await write(a,true);await load()
- await click('more');await click('page:gear');await click('track:6')
+ await click('more');await click('page:gear');await click('arm:mode:boss');await click('arm:open:EQ05');await click('track:6')
  if(!q('.tracked')?.textContent.includes('Jinchu-Maru'))throw Error('reward')
  log('Oda OK')
  await click('life');await click('gigs');await click('open-ring');await click('run-ring');await click('risk-ring');await report('Баланс');log('gig OK')

@@ -1,7 +1,7 @@
 // Practice is derived from lifetime records. No migration rolls or class selection.
 export const thresholds=[6,18,36]
 export const pathsOfWork=[
- {name:'Соло',source:'Победа в боевом гиге +2 · босс +2 · смена наёмника, службы или Баргеста +1',
+ {name:'Соло',source:'Победа в боевом гиге +2 · босс +2 · смена наёмника, службы или BARGHEST +1',
   perks:['Боевые гиги +3 п.п.','Мощный удар тратит на 5 сил меньше','Физический урон боссам +8%'],
   reward:'Пролом · первый физический удар игнорирует 25 брони в первом раунде',
   cases:[

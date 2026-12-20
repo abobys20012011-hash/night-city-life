@@ -1,3 +1,4 @@
+import {loadout} from './catalog.js'
 import {grade,master,edge as specialty,premium} from './specs.js'
 import {trial,trait,property,gigEdge,world} from './perks2.js'
 import {benefit,pension,toolsBonus} from './employment.js'
@@ -80,7 +81,8 @@ export function offer(s     ,id       ,prep=false){
  const danger=(g.kind===0&&g.tier>2)||['ring','keeper','spar','finals'].includes(id)
  const reason=danger&&injury(s)===3?'hurt':s.completed.includes(id)?'done':years(s)<g.age?'age':s.cred<g.cred?'cred':s.log.some(e=>e.age===s.age&&e.gig===id)?'used':s.ap<cost?'ap':''
  const p=s.perks,edge=(p.luck||0)+3*(p[['fight','stealth','net','talk'][g.kind]]||0)+(helper(s)?2*(p.team||0):0)
- const chance=Math.max(5,Math.min(98,55+edge+specialty(s,g.kind)+3*Number(did(s,'public2'))+gigEdge(s,g.kind)+(world(s)===0&&g.kind===2?-8:world(s)===1&&g.kind===1?6:0)+boost(s,g.kind,g.tags)+Math.round(assist(s,g.kind)*teamPower(s))+oddsBonus(s,g.kind)+toolsBonus(s,g.kind)+(g.kind===0?psyche(s).combat:0)-[0,3,8,15][injury(s)]-(s.stress>=80?5-2*(p.focus||0):0)+(prep?(hasT(s,37)?20:10)+3*(p.prep||0):0)+4*(effective(s,g.i)-g.req[0])+2*(effective(s,g.j)-g.req[1])))
+ const outfit=loadout(s)[['fight','stealth','net','talk'][g.kind]]||0
+ const chance=Math.max(5,Math.min(98,55+outfit+edge+specialty(s,g.kind)+3*Number(did(s,'public2'))+gigEdge(s,g.kind)+(world(s)===0&&g.kind===2?-8:world(s)===1&&g.kind===1?6:0)+boost(s,g.kind,g.tags)+Math.round(assist(s,g.kind)*teamPower(s))+oddsBonus(s,g.kind)+toolsBonus(s,g.kind)+(g.kind===0?psyche(s).combat:0)-[0,3,8,15][injury(s)]-(s.stress>=80?5-2*(p.focus||0):0)+(prep?(hasT(s,37)?20:10)+3*(p.prep||0):0)+4*(effective(s,g.i)-g.req[0])+2*(effective(s,g.j)-g.req[1])))
  const rental=g.kind===2&&g.tier>=3&&!deck(s)
  const cut=g.kind===3?premium(s):0
  const rate=(1+cut/100)*(rental?.85:1)*(g.kind===1&&g.tier>=3?1.12:1)*(trial(s)===1?.7:1)*(world(s)===2?1.15:1)*[0,1.28,1.04,1,.93,.84,.74][g.tier]*(danger&&g.tier>=3?1.17:1)*(1+(bonus(s,'pay')+localBonus(s,g.kind)+35*hasT(s,28)+25*(hasT(s,56)&&g.tags.includes('smuggling'))+25*(g.kind===2&&has(s,8)))/100)*(helper(s) ? .85 : 1)
@@ -96,7 +98,7 @@ export function offer(s     ,id       ,prep=false){
  const conditional=danger?risk(s,Math.max(1,[0,5,10,12,16,21,26][g.tier]-1.5*(effective(s,0)-1)+injury(s)*4)):0
  const deathRisk=protectedByHeart(s)?0:conditional*critical/100
  const credit=g.tier*(100+20*hasT(s,14)+50*hasT(s,35))
- return {...g,silent,cut,spec: specialty(s,g.kind),rental,wound:pain(s,12+3*g.tier),severe:pain(s,Math.min(95,65+10*g.tier)),credit,credGain:Math.floor((s.run.credit+credit)/100),danger,conditional,deathRisk,ap:cost,reason,chance,min,max,results}
+ return {...g,outfit,silent,cut,spec: specialty(s,g.kind),rental,wound:pain(s,12+3*g.tier),severe:pain(s,Math.min(95,65+10*g.tier)),credit,credGain:Math.floor((s.run.credit+credit)/100),danger,conditional,deathRisk,ap:cost,reason,chance,min,max,results}
 }
 // Freeze each offer's rolls for this life and half-year, independent of reloads.
 function roll(s     ,id       ,salt       ){

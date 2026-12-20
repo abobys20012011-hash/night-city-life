@@ -153,6 +153,14 @@ function contact(s,i,betray){
  }
 }
 export const slotFor=k=>eq[k][2].split('/')[0]
+export function fitted(slots,arg,slot){
+ check(Object.hasOwn(eq,arg)&&(slotFor(arg)==='weapon'?['primary','secondary'].includes(slot):slot===slotFor(arg)))
+ const next={...slots}
+ for(const k in next)if(next[k]===arg)delete next[k]
+ if(slots[slot]!==arg)next[slot]=arg
+ return next
+}
+export const resale=id=>Math.floor(Number(eq[id]?.[4])*0.3)||0
 export function briefCase(s,i){
  const stage=chapters(s,i),work=pathsOfWork[i]
  if(stage===3)return null
@@ -224,14 +232,20 @@ function extra(s,key,e){
   return
  }
  if(act==='enemy'){check(s.ap&&s.age>=36&&i>=0&&i<=16);s.ap--;s.city.rep[i]=clamp(s.city.rep[i]-30,-100);s.city.heat=clamp(s.city.heat+25);return}
+ if(act==='sell'){
+  const price=resale(arg)
+  check(price>0&&r.items.includes(arg)&&!Object.values(r.slots).includes(arg))
+  s.cash+=price;r.items.splice(r.items.indexOf(arg),1);e.label='Продано · '+eq[arg][1];return
+ }
  if(act==='shop'){
   const price=Number(eq[arg]?.[4]);check(price>0&&s.cash>=price&&!r.items.includes(arg)&&s.age>=32)
-  s.cash-=price;give(s,arg);return
+  if(slot)r.slots=fitted(r.slots,arg,slot)
+  s.cash-=price;give(s,arg);e.label=(slot?'Экипировано · ':'Куплено · ')+eq[arg][1];return
  }
  if(act==='equip'){
-  check(r.items.includes(arg)&&(slotFor(arg)==='weapon'?['primary','secondary'].includes(slot):slot===slotFor(arg)))
-  const old=r.slots[slot];for(const k in r.slots)if(r.slots[k]===arg)delete r.slots[k]
-  if(old!==arg)r.slots[slot]=arg
+  check(r.items.includes(arg))
+  r.slots=fitted(r.slots,arg,slot)
+  e.label=(r.slots[slot]?'Экипировано · ':'Снято · ')+eq[arg][1]
   return
  }
  if(act==='kit'){check(!r.kit&&s.cash>=1000);s.cash-=1000;r.kit=true;return}
@@ -251,7 +265,7 @@ export function dispatch(old,c){
   const up=s.stats.findIndex((v,i)=>v>old.stats[i])
   if(up>=0){e.level=s.stats[up];e.i=up}
   e.cash=Math.max(0,s.cash-old.cash);e.fee=Math.max(0,old.cash-s.cash)
-  e.label=(e.step?(s.run.encounter.last===1?'Этап пройден':'Срыв на этапе') : s.run.msg||s.run.battle?.history[0]||({goal:'Выбор амбиции',boss:'Встреча с боссом',fight:'Бой',shop:'Покупка',equip:'Экипировка',final:'Операция',enemy:'Саботаж',kit:'Аптечка',charge:'Обслуживание',legend:'Легенда',escape:'Отъезд'})[c.id.split(':')[0]]||'Событие').slice(0,175)
+  e.label=e.label||(e.step?(s.run.encounter.last===1?'Этап пройден':'Срыв на этапе') : s.run.msg||s.run.battle?.history[0]||({goal:'Выбор амбиции',boss:'Встреча с боссом',fight:'Бой',shop:'Покупка',equip:'Экипировка',final:'Операция',enemy:'Саботаж',kit:'Аптечка',charge:'Обслуживание',legend:'Легенда',escape:'Отъезд'})[c.id.split(':')[0]]||'Событие').slice(0,175)
   s.log=[e,...old.log.slice(0,99)];s.totals.earned+=e.cash;s.totals.spent+=e.fee
  }else{
   check(!blocked(old)||old.chrome.crisis)

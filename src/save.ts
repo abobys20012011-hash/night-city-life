@@ -133,7 +133,7 @@ function validateRun(s){
  check(!s.end||!r.battle)
  check(typeof r.active==='string'&&(!r.active||Object.hasOwn(goals,r.active))&&r.choices.every(k=>Object.hasOwn(goals,k)))
  check(r.wins.every(k=>bosses.some(b=>b.id===k))&&new Set(r.wins).size===r.wins.length)
- check(r.items.every(k=>Object.hasOwn(eq,k))&&Object.entries(r.slots).every(([k,id])=>r.items.includes(id)&&(eq[id][2].startsWith('weapon')?['primary','secondary'].includes(k):k===eq[id][2])))
+ check(new Set(Object.values(r.slots)).size===Object.keys(r.slots).length&&r.items.every(k=>Object.hasOwn(eq,k))&&Object.entries(r.slots).every(([k,id])=>r.items.includes(id)&&(eq[id][2].startsWith('weapon')?['primary','secondary'].includes(k):k===eq[id][2])))
  check(Object.entries(r.story).every(([i,p])=>integer(Number(i),43)&&p&&(p.dead===true||Number.isInteger(p.bond)&&Math.abs(p.bond)<=100&&integer(p.at,s.age)&&integer(p.visits,10000))))
  check(typeof r.legend==='boolean'&&typeof r.kit==='boolean'&&integer(r.credit,99)&&new Set(r.items).size===r.items.length)
  validateRoutines(r)

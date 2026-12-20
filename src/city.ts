@@ -4,15 +4,15 @@ import {repGain,careerXP,hasT,stressCost,teamPower,maxLevel,xpRate} from './rule
 import {check} from './content.ts'
 import {natural,mod} from './chrome.ts'
 import type {Life} from './engine.ts'
-export const factions=['Arasaka','Militech','Biotechnica','Kang Tao','Maelstrom','Tyger Claws','Valentinos','6th Street','Animals','Voodoo Boys','The Mox','Scavengers','NCPD','MaxTac','NetWatch','Aldecaldos','Баргест']
+export const factions=['Arasaka','Militech','Biotechnica','Kang Tao','Maelstrom','Tyger Claws','Valentinos','6th Street','Animals','Voodoo Boys','The Mox','Scavengers','NCPD','MaxTac','NetWatch','Aldecaldos','BARGHEST']
 export const districts=['Watson','Westbrook','City Center','Heywood','Santo Domingo','Pacifica','Dogtown','Badlands']
 export const owners=[4,5,0,6,7,9,16,15]
 export const jobs=['Стажёр|Аналитик|Директор|Глава корпорации','Ассистент|Медтех|Риппер|Легендарный риппердок','Связной|Посредник|Правая рука|Криминальный авторитет','Механик|Технолог|Конструктор|Главный инженер','Кадет|Инструктор|Офицер|Командир','Оператор|Архивист|Сетевой архитектор|Легендарный нетраннер','Продавец|Закупщик|Владелец сети|Магнат','Водитель|Проводник|Старейшина|Глава клана','Новичок|Профи|Ветеран|Легенда города','Агент|Брокер|Куратор|Влиятельный фиксер','Щенок|Пёс|Гончая|Цербер'].map(x=>x.split('|'))
-export const industries=['Корпорация','Медицина','Криминал','Инженерия','Служба','Нетраннинг','Торговля','Клан','Наёмник','Фиксер','Баргест · Догтаун']
+export const industries=['Корпорация','Медицина','Криминал','Инженерия','Служба','Нетраннинг','Торговля','Клан','Наёмник','Фиксер','BARGHEST · Догтаун']
 export const stats=[3,2,4,2,0,3,4,1,0,4,0]
 export const heatNames=['Чисто','Наблюдение','Розыск','Преследование','Корпоративная охота','Операция MaxTac']
 export const reports=['Город без потрясений','Технопрорыв · сеть +10 п.п.','Кризис · зарплаты −20%','Война банд · рискованные смены +10 HEAT','Фестиваль · переговоры +10 п.п., без комиссии сети','Утечки · скрытность +10 п.п.','Корпоративная война · местные заказы +30%','Спортивная лига · бой +10 п.п.']
-export const local=['Проверить свет на рынке','Провести показ мод','Организовать форум','Устроить уличный матч','Запустить конвейер','Вернуть эфир на пляж','Восстановить КПП Баргеста','Сопроводить караван']
+export const local=['Проверить свет на рынке','Провести показ мод','Организовать форум','Устроить уличный матч','Запустить конвейер','Вернуть эфир на пляж','Восстановить КПП BARGHEST','Сопроводить караван']
 export const fares=[60,120,160,50,70,50,110,90]
 export const danger=[2,1,0,1,2,3,4,2]
 export const news=(s:Life)=>Math.floor((((s.seed^Math.imul(s.age,0x9e3779b1))>>>0)/2**32)*8)

@@ -1,29 +1,30 @@
 import {grade,master,chapters} from './specs.js'
-import {bosses,equipment,quick} from './catalog.js'
+import {bosses,equipmentById,loadout,quick} from './catalog.js'
 import {has,hasT,cy,clamp,roll,pain,hpFactor,healing,risk,deck,deckStats,netPower,corrupt,flag,inc,give,unlock,earned,did,set,stressCost} from './rules.js'
 import {effective,incident,ceiling} from './engine.js'
 import {metrics,gear} from './chrome.js'
 import {check} from './content.js'
 
-export const eq=Object.fromEntries(equipment.map(v=>[v[0],v]))
+export const eq=equipmentById
 export const equip=(s,id)=>Object.values(s.run.slots).includes(id)
 export const attr=s=>s.stats.map((_,i)=>effective(s,i))
 export const gate=(s,i)=>{
+ const enough=s.cred>=bosses[i].cred
  const r=s.run,c=s.city,[B,R,T,I]=attr(s)
  return s.age>=36&&!!s.ap&&!r.wins.includes(bosses[i].id)&&!did(s,'deal'+i)&&[
- s.cred>=10,s.cred>=15,s.cred>=20,s.cred>=25&&(r.net||did(s,'data')),s.cred>=30&&c.place===7,s.cred>=35&&(c.place===0||c.rep[4]>=25),
- s.cred>=45&&did(s,'tower'),s.cred>=45&&c.place===6,s.cred>=50&&did(s,'lab'),c.heat===100||did(s,'hunt'),
- s.cred>=65&&did(s,'mil'),I>=18&&r.net>=4&&deck(s),s.cred>=90||did(s,'raid'),
+ enough,enough,enough,enough&&(r.net||did(s,'data')),enough&&c.place===7,enough&&(c.place===0||c.rep[4]>=25),
+ enough&&did(s,'tower'),enough&&c.place===6,enough&&did(s,'lab'),c.heat===100||did(s,'hunt'),
+ enough&&did(s,'mil'),I>=18&&r.net>=4&&deck(s),enough||did(s,'raid'),
  r.net>=5&&deck(s)&&(has(s,10)||has(s,51)),r.net>=5&&s.legacy.archive.some(v=>v.winsB.some(k=>['B13','B14','B15'].includes(k)))
  ][i]
 }
 export function profile(s){
- const [B,R,T,I,C]=attr(s),e=k=>+equip(s,'EQ'+String(k).padStart(2,'0')),w=Number(s.run.slots.primary?.slice(2)||0)
- const p=[8,16,23,34,53,60][w],melee=p+4*B+R,std=p+2*B+2*R
- const a=w===4?p+B+4*R:[0,2,5].includes(w)?melee:std
- const hp=Math.round((100+8*B)*hpFactor(s)),armor=10*Number(grade(s,2)>=3)+2*T+30*e(6)+65*e(7)+10*e(11)+10*e(12),res=2*I+10*e(7)+25*e(10)
- const ram=2*Number(grade(s,1)>=2)+Number(chapters(s,2)>=2)+Math.round((4+Math.floor(I/2)+deckStats(s)[0]+2*has(s,11)+4*has(s,12)+8*has(s,51)+4*hasT(s,59))*(hasT(s,30)?1.25:1))
- return {B,R,T,I,C,w,melee,std,a,n:10+4*I+2*T,hp,armor,res,ram,st:100+2*B,acc:3*Number(chapters(s,2)>0)+[0,0,2,3,5,6][w]+5*e(8),crit:5*(Number(w===4||w===5)+Number(hasT(s,64)))}
+ const [B,R,T,I,C]=attr(s),kit=loadout(s),type=eq[s.run.slots.primary]?.[2],w=Number(s.run.slots.primary?.slice(2)||0)
+ const p=kit.power||8,melee=p+4*B+R,std=p+2*B+2*R
+ const a=type==='weapon/precision'?p+B+4*R:!w||type==='weapon/melee'?melee:std
+ const hp=Math.round((100+8*B)*hpFactor(s))+(kit.hp||0),armor=10*Number(grade(s,2)>=3)+2*T+(kit.armor||0),res=2*I+(kit.res||0)
+ const ram=(kit.ram||0)+2*Number(grade(s,1)>=2)+Number(chapters(s,2)>=2)+Math.round((4+Math.floor(I/2)+deckStats(s)[0]+2*has(s,11)+4*has(s,12)+8*has(s,51)+4*hasT(s,59))*(hasT(s,30)?1.25:1))
+ return {B,R,T,I,C,w,melee,std,a,n:10+4*I+2*T,hp,armor,res,ram,st:100+2*B+(kit.st||0),acc:3*Number(chapters(s,2)>0)+(kit.acc||0),crit:(kit.crit||0)+5*Number(hasT(s,64)),kit}
 }
 export function enter(s,i,final=false){
  check(gate(s,i)&&!s.run.battle)
@@ -137,7 +138,7 @@ export function fight(s,id,e){
   const stat=digital?x.I:x.R,enemy=digital?y.int:y.ref
   const low=metrics(s).human<metrics(s).max*.25
   const common=.08*Number(grade(s,digital?1:0)>=3)+.15*hasT(s,64)+.3*(hasT(s,46)&&low)+.2*(has(s,31)&&b.hp<=.35*b.max)+.4*set(s,5)
-  const mult=common+(digital?netPower(s):1+.15*equip(s,'EQ11')+.15*(hasT(s,57)&&[7,9,11,13].includes(j))+(b.os&&(b.active!==5||[0,2,5].includes(x.w)||[21,22,23].includes(k))?active[b.active][2]/100:0))
+  const mult=common+(digital?netPower(s):1+(x.kit.physical||0)/100+.15*(hasT(s,57)&&[7,9,11,13].includes(j))+(b.os&&(b.active!==5||!x.w||eq[r.slots.primary]?.[2]==='weapon/melee'||[21,22,23].includes(k))?active[b.active][2]/100:0))
   const repeat=b.last===id?(j===11?.8:j===15?.75:1):1
   if(j===14&&!digital)hit='Иммунитет'
   else if(roll(s)>=clamp(80+2*(stat-enemy)+x.acc-y.penalty-(id==='power'?12:0),10,98))hit='Промах'

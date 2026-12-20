@@ -26,7 +26,7 @@ try{
  await click('career');await click('deal:job5');await click('do:job5');await click('life')
  if(!q('.shiftGo:disabled'))throw Error('duplicate')
  await click('more');await click('page:gear');await click('turn');await click('advance')
- await wait('[data-do="x:shop:EQ01"]');bar()
+ await wait('[data-do="arm:open:EQ01"]');bar()
  await load();await wait('.shiftGo:enabled');await click('do:job5')
  await wait('[data-do="x:resolve:0"]')
  const race=q('.story').textContent

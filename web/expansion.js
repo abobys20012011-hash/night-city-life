@@ -1,14 +1,15 @@
+import {arsenal} from './armory.js'
 import {pathsOfWork} from './specs.js'
 import {headlines,profile as citizen,builds,built,sponsor} from './living.js'
 import {trials,legendNames} from './perks2.js'
 import {deepScene} from './district.js'
 import {jobScene} from './careers.js'
 import {record as socialRecord,scene} from './social.js'
-import {actors,bosses,equipment,talent,goals,combos} from './catalog.js'
+import {equipment,actors,bosses,talent,goals,combos} from './catalog.js'
 import {rewardName,intent,gate,moves,profile,eq,attr} from './combat.js'
 import {lesson,allowed,progress,complete,meet} from './goals.js'
 import {ledger,spent,nodes,branches,endings,badges,pendingBadge,identity} from './legacy.js'
-import {scenes,operations,finales,canFinal,cycle,fate,odds,slotFor,dispatch} from './campaign.js'
+import {scenes,operations,finales,canFinal,cycle,fate,odds,dispatch} from './campaign.js'
 import {paths,attributes,actions} from './content.js'
 import {repGain,has,hasT,deck,sets,set,cy,risk,rescue,did,earned,maxLevel} from './rules.js'
 import {metrics,gear} from './chrome.js'
@@ -37,7 +38,7 @@ export function menu(sections){
  }).join('')+'</div>'
 }
 export const fast=s=>`<div class="shortcuts">${['goal','ops','arena','auto'].map(jump).join('')}</div>`
-const enemies=['Cred 10','Cred 15','Cred 20','Cred 25 · NET 1 или архив','Cred 30 · Badlands','Cred 35 · Watson или Maelstrom 25','Cred 45 · Досье башни','Cred 45 · Dogtown','Cred 50 · Лаборатория','HEAT 100 или вызов MaxTac','Cred 65 · Перехват Militech','INT 18 · NET 4 · кибердек','Cred 90 или коды штаба','NET 5 · кибердек и Canto или Core','NET 5 · победа тира V в прошлой жизни']
+const enemies=bosses.map(b=>b.req)
 export function warn(s,i){
  const g=bosses[i]
  return 'Смерть при поражении · '+(rescue(s)?rescue(s)+' готов':risk(s,g.risk)+'%')
@@ -116,7 +117,11 @@ function legacy(s,key,branch){
  const hero=`<article class="legend"><small>LEGACY · ${l.rows.length} ЖИЗНЕЙ</small><h2>${lp(l.free)}</h2><p>Получено ${lp(l.total)} · Вложено ${lp(spent(t))}</p>${grid(['legacy','archive','awards'].map(jump).join(''))}</article>`
  if(key==='archive')return hero+(l.rows.map(record).reverse().join('')||'<p>Первая запись появится после завершения жизни.</p>')
  if(key==='awards')return hero+card('Достижения · '+l.won.size+'/'+badges.length,badges.map(([name,v,desc],i)=>line((l.won.has(i)?'✓ ':pendingBadge(s,i)?'Выполнено · LP в финале · ':'')+name+'<small>'+desc+'</small>',v+' LP')).join(''))+card('Концовки · '+l.seen.size+'/'+endings.length,endings.map(([n,v],i)=>line(l.seen.has(i)?n:'???',l.seen.has(i)?v+' LP':'—')).join(''))+card('Открытия',p.keys.map(k=>/^T\d+$/.test(k)?talent[+k.slice(1)]?.[0]||k:bosses.find(b=>b.id===k)?.name||goals[k]?.[0]||(k==='canto'?'Схема Canto':k)).join(' · ')||'Пока нет')
- return hero+'<p>Покупки и сброс меняют следующую жизнь. Каждая ступень добавляет указанный эффект.</p><div class="branches">'+branches.map((n,i)=>button('branch:'+i,n,'',false,branch===i?'chosen':'')).join('')+'</div>'+Object.entries(nodes).filter(([,v])=>v.branch===branch).map(([k,v])=>{
+ const n=t.cap||0,price=nodes.cap.cost[n]
+ const capacity=card(nodes.cap.name+' · '+n+'/'+nodes.cap.cost.length,
+  '<p>Сейчас +'+metrics(s).legacyCap+' · В следующей жизни +'+5*n+'</p>'+
+  (price?button('perk:cap','Добавить +5 · <b class="gold">'+price+' LP</b>','Со следующей жизни · +'+(5*n)+' → +'+(5*n+5)+(l.free<price*100?' · Не хватает '+lp(price*100-l.free):''),l.free<price*100):'<p class="green">Максимум · +30</p>'))
+ return hero+capacity+'<p>Покупки и сброс меняют следующую жизнь. Каждая ступень добавляет указанный эффект.</p><div class="branches">'+branches.map((n,i)=>button('branch:'+i,n,'',false,branch===i?'chosen':'')).join('')+'</div>'+Object.entries(nodes).filter(([k,v])=>k!=='cap'&&v.branch===branch).map(([k,v])=>{
  const n=t[k]||0,cost=v.cost[n],parent=v.parent
  return actionNode(k,v,n,cost,parent,t,l)
  }).join('')+(spent(t)?button('confirm:reset','Сбросить · вернуть '+lp(spent(t))):'')+details('Активно в этой жизни',Object.entries(s.perks).map(([k,v])=>line(nodes[k].name,v)).join('')||'Нет улучшений')
@@ -124,16 +129,24 @@ function legacy(s,key,branch){
 function actionNode(k,v,n,cost,parent,t,l){
  return button('perk:'+k,v.name+' · '+n+'/'+v.cost.length+'<br><b class="gold">'+(cost?cost+' LP':'МАКС')+'</b>',(parent?'↳ '+nodes[parent].name+' · ':'')+v.desc,!cost||cost*100>l.free||!!parent&&!t[parent],n?'owned':'')
 }
-function arsenal(s){
- const r=s.run,x=profile(s)
- return card('Экипировка',Object.entries({primary:'Основное',secondary:'Запасное',gadget:'Гаджет',armor:'Броня',accessory:'Аксессуар'}).map(([k,v])=>line(v,eq[r.slots[k]]?.[1]||'—')).join('')+line('HP · Силы · RAM',[x.hp,x.st,x.ram].join(' / '))+line('Физ. / цифровая защита',x.armor+' / '+x.res)+(!r.kit?action('kit','Зарядить аптечку · 1000 €$','',s.cash<1000):'')+(r.phoenix<2?action('charge','Заряд Phoenix · 150 000 €$','',s.cash<150000):''))+
- equipment.map(([id,n,type,grade,price,desc])=>{
- const slot=slotFor(id),i=bosses.findIndex(b=>b.id===price)
- const source=i<0?'':button('track:'+i,'Победить · '+bosses[i].name,enemies[i]+' · открыть босса')
- const description=desc.replace('power','Сила').replace('accuracy','точность').replace('crit','крит')
-
- return card(n,'<small>'+grade+' · '+(id==='EQ05'?'Катана · ':'')+description+'</small>'+(r.items.includes(id)?grid((slot==='weapon'?['primary','secondary']:[slot]).map(k=>action('equip:'+id+':'+k,r.slots[k]===id?'Снять':k==='primary'?'Основное':k==='secondary'?'Запасное':'Надеть')).join('')):+price?action('shop:'+id,'Купить · '+cash(+price),s.age<32?'С 16 лет':'',s.age<32||s.cash<+price):source))
- }).join('')
+// Only display player metrics. The same save object also stores timers and internal IDs.
+const labels={
+ kind0:'Бой',kind1:'Скрытность',kind2:'Взлом сети',kind3:'Переговоры',
+ longshot:'Успехи при шансе ниже 40%',fabrication:'Инженерные заказы',
+ badlands:'Заказы в Пустошах',stealth:'Тайные операции',corporate:'Заказы корпораций',
+ research:'Исследования',smuggling:'Контрабанда',nomad:'Заказы кочевников',anti:'Заказы против корпораций',
+ passive:'Рекорд пассивного дохода',producers:'Рекорд прибыльных предприятий',
+ survived:'Пережито бросков смерти',pursuit:'Успешные уходы от погони',enc:'Случайные встречи',
+ beaten:'Победы в дуэлях',against:'Завершённые рейды',losses:'Потеряно близких',cold:'Жестокие поступки'
+}
+function statistics(s){
+ const {tiers,counters}=s.run
+ const rows=line('Успешные заказы',s.totals.wins)+line('По тирам I–VI',tiers.join(' / '))
+ const totals=Object.entries(labels).filter(([k])=>Object.hasOwn(counters,k))
+  .map(([k,label])=>line(label,k==='passive'?cash(counters[k]):counters[k])).join('')
+ const weapons=equipment.filter(([id])=>counters['use'+id]>0)
+  .map(([id,name])=>line('Ходы с оружием · '+name,counters['use'+id])).join('')
+ return rows+totals+weapons
 }
 export function page(s,key,branch){
  const r=s.run
@@ -143,7 +156,7 @@ export function page(s,key,branch){
  if(key==='gear')body=arsenal(s)
  if(key==='goal'){
   body=card('Цель жизни',r.active?goalCard(s,r.active)+(complete(s)?'<p class="green">Условия выполнены</p>':!allowed(s,r.active)?'<p class="red">Нарушено условие на всю жизнь</p>':''):'<p>'+(r.asked===18?'Жизнь без амбиции':r.asked?'Второй выбор в 18 лет':'Первый выбор в 13 лет')+'</p>')+grid(jump('ops')+jump('people')+jump('legacy')+jump('archive'))+
-  card('Статистика',line('Полных успехов',s.totals.wins)+line('Тиры I–VI',r.tiers.join(' / '))+Object.entries(r.counters).map(([k,v])=>line(({kind0:'Бой',kind1:'Скрытность',kind2:'Сеть',kind3:'Переговоры',passive:'Пик дохода',longshot:'Успехи ниже 40%',survived:'Пережито Death Roll',corporate:'Корпоративные',research:'Исследования',smuggling:'Контрабанда',nomad:'Кочевники',anti:'Антикорпоративные',producers:'Прибыльных предприятий',pursuit:'Погони',enc:'Встречи'})[k]||k,v)).join(''))
+  card('Статистика',statistics(s))
  }
  if(key==='ops'){
   const ops=operations(s)
