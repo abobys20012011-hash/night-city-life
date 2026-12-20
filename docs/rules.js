@@ -13,7 +13,7 @@ export const currentDeck=s=>s.chrome.on.find(id=>Object.hasOwn(decks,id))
 export const deck=s=>!!currentDeck(s)
 export const deckStats=s=>decks[currentDeck(s)]||[0,0]
 export const maxLevel=s=>hasT(s,33)?25:20
-export function talentRoll(rand,n,hidden){
+export function talentRoll(rand,n,hidden,preferred=0){
  const pool=talent.map((v,i)=>i).filter(i=>i<46||hidden.includes(i)),out=[]
  while(out.length<n){
   const ids=[0,8,16,24,32,40,46,65]
@@ -21,7 +21,9 @@ export function talentRoll(rand,n,hidden){
   const rates=[45,27,16,6,1,5,100/199].map((v,i)=>groups[i].length?v:0)
   let x=rand()*rates.reduce((a,b)=>a+b)
   const group=groups[rates.findIndex(v=>(x-=v)<0)]
-  const id=group[Math.floor(rand()*group.length)]
+  // Preference only changes the distribution inside the hidden tier.
+  const picks=preferred&&group.includes(preferred)?[...group,preferred]:group
+  const id=picks[Math.floor(rand()*picks.length)]
   pool.splice(pool.indexOf(id),1);out.push('T'+id)
  }
  return out
@@ -31,7 +33,7 @@ export function xpRate(s,i){
  return 5*t(0)+15*t([1,4,3,2,5][i])+25*t(16)+50*t(26)*Number(i===2||i===3)+60*t(33)-15*t(41)+50*t(49)*Number(!s.chrome.on.length)+35*t(58)+(i===3&&has(s,12)?10:0)
 }
 export const stressCost=(s,n)=>n<=0?n:Math.round(n*(trial(s)===2?1.25:1)*(trait(s,0)?1.1:1)*(trait(s,3)?.9:1)*(1-.15*hasT(s,10)-.25*hasT(s,38)+.25*hasT(s,43)+.15*has(s,50)))
-export const hpFactor=s=>1+.15*hasT(s,8)-.2*hasT(s,42)+.25*(hasT(s,49)&&!s.chrome.on.length)+.15*hasT(s,61)+.35*has(s,44)+.75*has(s,52)+.25*set(s,1)
+export const hpFactor=s=>1+.15*hasT(s,8)-.2*hasT(s,42)+.25*(hasT(s,49)&&!s.chrome.on.length)+.15*hasT(s,61)+.35*has(s,44)+(s.run.battle?.oldFrame?.75:.60)*has(s,52)+.25*set(s,1)
 export const healing=s=>1+.2*hasT(s,9)-.2*hasT(s,40)+.25*has(s,33)+.3*has(s,39)+.4*has(s,53)
 export const risk=(s,n)=>n?clamp(Number((n*(trial(s)===5?1.25:1)*(hasT(s,23)?.8:1)*(hasT(s,34)?.65:1)*(hasT(s,45)?1.2:1)*(hasT(s,47)?.5:1)*(hasT(s,61)?.7:1)*(set(s,4)?.8:1)).toFixed(3)),1,99):0
 export const rescue=s=>has(s,35)&&!s.chrome.cooldown?'Second Heart':has(s,53)&&s.run.phoenix?'Phoenix Protocol':hasT(s,34)&&!s.run.defied?'Death Defier':''

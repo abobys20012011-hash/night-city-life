@@ -1,6 +1,6 @@
 import {property,ties} from './perks2.ts'
 import {credit,benefit,suspension,blockedUntil,company} from './employment.ts'
-import {repGain,careerXP,hasT,stressCost,teamPower,maxLevel,xpRate} from './rules.ts'
+import {flag,repGain,careerXP,hasT,stressCost,teamPower,maxLevel,xpRate} from './rules.ts'
 import {check} from './content.ts'
 import {natural,mod} from './chrome.ts'
 import type {Life} from './engine.ts'
@@ -38,6 +38,7 @@ export function gigAfter(s:Life,outcome:number,draw:number,dangerous:boolean){
  p.last=s.age;p.runs++;p.bond[2]=clamp(p.bond[2]+4)
  if(p.bond[3]<20&&draw<.15){
   p.crew=false;s.city.partner=-1;p.bond[1]=0;s.city.heat=clamp(s.city.heat+15)
+  if(!s.end)flag(s,'trait0')
   return names[id]+' · предательство'
  }
  if(outcome===4&&dangerous&&draw>.95){
@@ -67,10 +68,19 @@ export function ledger(s:Life){
  const lines=c.biz.map((level,i)=>{
   const disrupted=level>0&&((Math.imul(s.seed+17*i,2654435761)^Math.imul(s.age,1597334677))>>>0)%100<Math.max(2,danger[c.place]*3+heat(s)*2-(c.home===3?8:0))
   const staffed=c.staff[i]||c.managed[i]===s.age
-  const gross=level&&staffed&&(!disrupted||property(s,3))?Math.round((c.staff[i]?1-commission/100:1)*(disrupted?.6:1)*revenues[i][level]*(news(s)===2?.65:1)*(1+.05*(s.perks.profit||0)+.2*hasT(s,22))):0
+  const gross=level&&staffed&&(!disrupted||property(s,3))?Math.round((disrupted?.6:1)*revenues[i][level]*(news(s)===2?.65:1)*(1+.05*(s.perks.profit||0)+.2*hasT(s,22))):0
   return {gross,disrupted,wage:c.staff[i]*wages[level]}
  })
- return {rent,commission,upkeep,lines,profit:Math.round(lines.reduce((v,x)=>v+x.gross,0)+Math.max(0,lines.reduce((v,x)=>v+x.gross,0)-upkeep)*(.15*hasT(s,51)+.3*hasT(s,54)+.1*hasT(s,56))),comfort:c.home<0?0:[1,4,8,10][c.home]+2*(s.perks.home||0)}
+ // Recompute in descending order so that hiring order cannot change the bill.
+ const managed=lines.filter((_,i)=>c.staff[i]).sort((a,b)=>(b.gross-b.wage)-(a.gross-a.wage))
+ let bill=0,total=0
+ managed.forEach((v,i)=>{
+  total+=v.gross
+  const proposed=Math.round(total*i*(commission?(property(s,3)?5:11):0)/100)
+  const extra=Math.min(proposed-bill,Math.floor(Math.max(0,v.gross-v.wage)*.65))
+  bill+=extra;v.gross-=extra
+ })
+ return {rent,commission,commissionPaid:bill,upkeep,lines,profit:Math.round(lines.reduce((v,x)=>v+x.gross,0)+Math.max(0,lines.reduce((v,x)=>v+x.gross,0)-upkeep)*(.15*hasT(s,51)+.3*hasT(s,54)+.1*hasT(s,56))),comfort:c.home<0?0:[1,4,8,10][c.home]+2*(s.perks.home||0)}
 }
 export const initial=()=>({home:-1,car:false,biz:[0,0,0,0],managed:[0,0,0,0],staff:[0,0,0,0],contacts:people(),partner:-1,spouse:-1,kids:[] as {born:number,parent:number,study:number}[],place:3,heat:0,rep:Array<number>(17).fill(0),career:-1,shifts:Array<number>(11).fill(0),localAt:0,shiftAt:0,travelAt:0})
 export type City=ReturnType<typeof initial>
@@ -173,7 +183,11 @@ export function deals(s:Life){
   add('biz'+i,name,w=>{w.biz[i]++;w.managed[i]=s.age},{fee:Math.round(baseCost[i]*[1,1.1,2.65,0][level]),reason:adult||(level===3?'Максимальный уровень':''),info:(level?'Улучшение до ур. '+(level+1):'Открыть предприятие')+' · базовая выручка '+revenues[i][Math.min(3,level+1)]+' €$ за ход · управляющий '+wages[Math.min(3,level+1)]+' €$'})
   if(level){
    add('manage'+i,'Управлять · '+name,w=>{w.managed[i]=s.age},{reason:c.staff[i]?'Есть управляющий':c.managed[i]===s.age?'Уже работает':'',info:'Запуск на текущие полгода'})
-   add('staff'+i,(c.staff[i]?'Уволить':'Нанять')+' управляющего',w=>{w.staff[i]=1-w.staff[i]},{info:name+' · автоматический запуск за '+wages[level]+' €$ в ход'})
+   add('staff'+i,(c.staff[i]?'Уволить':'Нанять')+' управляющего',w=>{w.staff[i]=1-w.staff[i]},{info:name+' · зарплата '+wages[level]+' €$ · изменение чистого дохода за ход '+(()=>{
+    const next=ledger({...s,city:{...c,staff:c.staff.map((x,j)=>j===i?1-x:x)}}),now=ledger(s)
+    const delta=next.profit-next.upkeep-now.profit+now.upkeep
+    return (delta>0?'+':'')+delta+' €$'
+   })()})
   }
  })
  return all

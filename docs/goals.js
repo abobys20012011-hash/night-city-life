@@ -26,14 +26,23 @@ export function choose(s,k){
  r.asked=r.choice;r.choice=0;r.choices=[]
 }
 export const sc=(s,i)=>s.run.story[i]?.bond||0
+export function wealth(s){
+ const c=s.city
+ return s.cash+invested(s)+(prices[c.home]||0)+(c.car?4900:0)+c.biz.reduce((v,l,i)=>v+baseCost[i]*[0,1,2.1,4.75][l],0)
+}
+export function rarityCounts(s){
+ const items=s.chrome.owned.map(k=>gear[k].grade).concat(s.run.items.map(k=>['Common','Uncommon','Rare','Epic','Legendary','Iconic'].indexOf(equipment.find(q=>q[0]===k)?.[3])))
+ return [2,3,4,5,6].map(n=>items.filter(x=>x===n).length)
+}
+export const liveSteps={SK03:[0,1,2,3],SK07:[0,1,2,3],GE06:[0,1,2,3,4],NO04:[0,3,4,5],CO05:[2,4],GE08:[5]}
 export function progress(s,k){
  const r=s.run,c=s.city,[B,R,T,I,C]=s.stats,n=r.counters,a=s.age/2,v=s.cash,u=s.cred,h=c.heat,m=metrics(s),hum=100*m.human/m.max
  const friends=c.contacts.filter(p=>!p.lost&&p.bond[1]>=75).length+Object.values(r.story).filter(p=>!p.dead&&p.bond>=75).length
  const love=c.spouse>=0||c.contacts.some(p=>!p.lost&&p.bond[0]>=75),rep=c.rep[0],clan=c.rep[15]
  const own=s.chrome.owned,on=s.chrome.on,at=g=>on.filter(id=>gear[id].grade>=g).length
- const capital=v+invested(s)+(prices[c.home]||0)+(c.car?4900:0)+c.biz.reduce((v,l,i)=>v+baseCost[i]*[0,1,2.1,4.75][l],0)
- const firms=c.biz.filter(Boolean).length,items=own.map(k=>gear[k].grade).concat(r.items.map(k=>['Common','Uncommon','Rare','Epic','Legendary','Iconic'].indexOf(equipment.find(q=>q[0]===k)?.[3])))
- const won=b=>r.wins.includes(b),f=id=>did(s,id),contract=s.totals.wins,chrome=items.includes(6)||f('forbidden'),os=on.some(id=>gear[id].z===2&&gear[id].grade>=4),crew=team(s).length>=2
+ const capital=wealth(s)
+ const firms=c.biz.filter(Boolean).length,counts=rarityCounts(s)
+ const won=b=>r.wins.includes(b),f=id=>did(s,id),contract=s.totals.wins,chrome=counts[4]>0||f('forbidden'),os=on.some(id=>gear[id].z===2&&gear[id].grade>=4),crew=team(s).length>=2
  const goal={
  SK01:[u>=10,contract>=15,!!r.story[0],sc(s,0)>=50,f('cycleDone')],
  SK02:[C>=12,Object.values(r.story).filter(p=>p.visits>0).length>=10,crew,v>=5e5,f('concert')],
@@ -62,7 +71,7 @@ export function progress(s,k){
  GE04:[a>=30,B>=12,a>=50,v>=2e5,a>=80],
  GE05:[n.survived>=3,n.longshot>=5,f('critical'),f('highRisk'),u>=50],
  GE06:[friends>=3,love,c.home>=0,v>=1e5,a>=40&&hum>80&&s.stress<20],
- GE07:[10,5,5,3,1].map((v,i)=>items.filter(x=>x===i+2).length>=v),
+ GE07:[10,5,5,3,1].map((v,i)=>counts[i]>=v),
  GE08:[u>=40,c.rep.filter(x=>x<=-75).length>=3,f('wanted'),n.pursuit>=3,won('B10'),!h]
  }[k]
  return goal.map((x,i)=>!!x||r.milestone.includes(k+i))
@@ -72,7 +81,7 @@ export function updateGoal(s){
  const r=s.run,k=r.active
  if(!k||!allowed(s,k))return
  const list=progress(s,k)
- const live={SK03:[0,1,2,3],SK07:[0,1,2,3],GE06:[0,1,2,3,4],NO04:[0,3,4,5],CO05:[2,4],GE08:[5]}[k]||[]
+ const live=liveSteps[k]||[]
  list.forEach((x,i)=>{if(x&&!live.includes(i)&&!r.milestone.includes(k+i))r.milestone.push(k+i)})
  if(!list.every(Boolean))return
  if(!did(s,'done'+k)){

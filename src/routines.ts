@@ -52,7 +52,7 @@ export function step(s){
  const next=dispatch(s,turn?{type:'turn'}:{type:'act',id})
  next.run.cursor=next.age>=c.until||next.end?null:{...c,i:turn?c.i:(c.i+1)%list.length}
  const e=next.log[0]
- const reason=blocked(next)?'blocked':e.level?'level':injury(next)>injury(s)?'injury':
+ const reason=blocked(next)?'blocked':s.run.flags.includes('trait7')&&!next.run.flags.includes('trait7')?'personality':e.level?'level':injury(next)>injury(s)?'injury':
   psyche(next).stage!==psyche(s).stage?'human':next.run.msg?'story':
   (s.cash>0&&next.cash===0)?'funds':!next.run.cursor?'done':''
  return {next,reason}

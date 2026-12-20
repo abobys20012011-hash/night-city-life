@@ -11,7 +11,7 @@ import {gain,need,dispatch as base,incident,ageRisk,preview,heal,offer,ceiling} 
 import {rememberBadges,settle,upgrade} from './legacy.js'
 import {check,actions,attributes} from './content.js'
 import {lesson,drawGoals,progress,allowed,choose,sc,meet,updateGoal} from './goals.js'
-import {team,ledger} from './city.js'
+import {rank,team,ledger} from './city.js'
 
 export const finales=['Штурм башни Arasaka','Прорыв Blackwall','Устранить директора','Адам Смэшер']
 export const cycle=['The New Kid','Rising Stars','Too Much Chrome','The Betrayal','The Final Run']
@@ -64,7 +64,7 @@ export function operations(s){
  if(r.net<6)op('link'+r.net,net[r.net],'Кибердек · INT '+(5+r.net*2),deck(s)&&I>=5+r.net*2,3,6+r.net*2,()=>{r.net++;if(r.net===5)flag(s,'ai')})
  op('canto','Схема Canto','NET 4 · INT 18',r.net>=4&&I>=18,3,18,()=>unlock(s,'canto'))
  op('core','Сердце сети · Blackwall Core','NET 5 · TECH 15 или победа над [REDACTED]',r.net>=5&&(T>=15||earned(s,'B14')),2,18,()=>{give(s,'CY51');flag(s,'forbidden')})
- op('relic','Энграмма Johnny','NET 2',r.net>=2,3,10)
+ op('relic','Энграмма Johnny','NET 2 · Relic для знакомства с Джонни',r.net>=2,3,10)
  op('tower','Досье башни','Arasaka 30 или NET 3',c.rep[0]>=30||r.net>=3,4,11)
  op('raid','Коды штаба','Досье башни · Cred 65',f('tower')&&u>=65,1,15)
  op('mil','Перехват Militech','Cred 50',u>=50,2,13)
@@ -77,7 +77,7 @@ export function operations(s){
  op('shop','Построить мастерскую','TECH 15',T>=15,2,13,()=>{},25000)
  op('ruin','Заброшенный комплекс','30 исследовательских гигов',n.research>=30,2,16)
  op('oldNet','Архив DataKrash','Комплекс',f('ruin'),3,16,()=>{flag(s,'ai');flag(s,'forbidden')})
- op('relicX','Экспериментальный Relic','Лаборатория · INT 18',f('lab')&&I>=18,3,18)
+ op('relicX','Экспериментальный Relic','Операция «Доступ в лабораторию» · INT 18 · амбиция CO03',f('lab')&&I>=18,3,18)
  const k=r.active
  if(k&&allowed(s,k)){
   const steps={SK02:['concert'],CO02:['exec'],CO03:['life','eternal'],CO05:['trial'],CO07:['control'],NO01:['defend','chief'],NO02:['unite'],NO03:['shipment'],NO05:['design','test'],NO07:['expedition']}[k]||[]
@@ -275,6 +275,17 @@ export function dispatch(old,c){
  const r=s.run
  if(s.hp<=25&&s.hp>0)flag(s,'critical')
  if(s.city.heat===100)flag(s,'wanted')
+ if(trial(s)===2&&s.stress>=60)flag(s,'stress60')
+ if(trial(s)===4&&s.city.heat>=60)flag(s,'heat60')
+ const shift=c.type==='city'&&/^job(?:[0-9]|10)$/.test(c.id)
+ const contest=old.run.encounter?.k===7&&old.run.encounter.type==='race'&&old.city.shifts[old.run.encounter.i]===15
+ const job=shift?Number(c.id.slice(3)):old.run.encounter?.i
+ if((shift||contest)&&rank(s,job)===3&&rank(old,job)<3&&!did(s,'firstChief')){
+  flag(s,'firstChief');s.cred+=3;r.msg+=' · Первое высшее звание +3 Cred'
+ }
+ if(contest&&(r.counters['merit'+job]||0)>(old.run.counters['merit'+job]||0)&&!did(s,'careerFinal')){
+  flag(s,'careerFinal');s.cred+=2;r.msg+=' · Финал конкурса +2 Cred'
+ }
  if(!s.end&&!r.battle&&s.hp>0&&s.hp<=25&&has(s,32)&&r.bio!==s.age&&c.type!=='extra'){s.hp+=heal(s,20);r.bio=s.age}
  if(c.type==='turn'){
   const l=ledger(old),n=r.counters

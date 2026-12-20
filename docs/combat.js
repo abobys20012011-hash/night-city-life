@@ -20,7 +20,7 @@ export const gate=(s,i)=>{
 }
 export function profile(s){
  const [B,R,T,I,C]=attr(s),kit=loadout(s),type=eq[s.run.slots.primary]?.[2],w=Number(s.run.slots.primary?.slice(2)||0)
- const p=kit.power||8,melee=p+4*B+R,std=p+2*B+2*R
+ const p=kit.power||8,melee=p+4*B+R,std=p+2*B+2*R+(type==='weapon/standard'?Math.round(.5*R):0)
  const a=type==='weapon/precision'?p+B+4*R:!w||type==='weapon/melee'?melee:std
  const hp=Math.round((100+8*B)*hpFactor(s))+(kit.hp||0),armor=10*Number(grade(s,2)>=3)+2*T+(kit.armor||0),res=2*I+(kit.res||0)
  const ram=(kit.ram||0)+2*Number(grade(s,1)>=2)+Number(chapters(s,2)>=2)+Math.round((4+Math.floor(I/2)+deckStats(s)[0]+2*has(s,11)+4*has(s,12)+8*has(s,51)+4*hasT(s,59))*(hasT(s,30)?1.25:1))
@@ -29,10 +29,10 @@ export function profile(s){
 export function enter(s,i,final=false){
  check(gate(s,i)&&!s.run.battle)
  const x=profile(s),g=bosses[i],mirror=i===14
- const top=mirror?Math.round(1.8*x.hp):g.hp
+ const top=mirror?Math.max(900,Math.round(2.1*x.hp)):g.hp
  s.ap--
  s.run.battle={i,final,top,left:top,max:x.hp,hp:Math.max(1,Math.round(s.hp*x.hp/ceiling(s))),ram:x.ram,st:Math.round(x.st*(s.hp<=25?.65:s.hp<=55?.85:1)),
-  stats:mirror?[x.R,x.I,x.armor,x.res]:g.stats,power:mirror?Math.round(.7*Math.max(x.a,deck(s)?x.n:0)):g.power,round:1,cd:{},os:0,active:0,blind:false,jam:false,shield:false,fire:0,breach:0,bio:false,used:false,
+  stats:mirror?[x.R,x.I,x.armor,x.res]:g.stats,power:mirror?Math.max(72,Math.round(.85*Math.max(x.a,deck(s)?x.n:0))):g.power,round:1,cd:{},os:0,active:0,blind:false,jam:false,shield:false,fire:0,breach:0,bio:false,used:false,
   last:'',mute:0,deal:false,asked:false,history:[]}
 }
 export function intent(s){
@@ -44,10 +44,56 @@ export function intent(s){
  const mult=j===3&&p<=50||j===9&&p<=30?1.3:j===6&&p<=35||j===7&&p<=25||j===8&&p<=50||j===10&&p<=35?1.25:j===13?p<=25?1.4:p<=75?1.15:1:1
  const digital=[4,12,14].includes(j)||j===15&&p<=50&&deck(s)
  const warning=j===14&&t%4===0?'Подавление Blackwall':j===11||j===15?'Чередуй атаки':j===13?'Фаза '+['','Оценка','Полная мощность','Пролом брони','Последний рубеж'][phase]:[12,14].includes(j)&&t%3===0?'Заражение +'+(j===12?3:4):j===4&&t%3===0?'Подавление импланта':''
- return {phase,digital,warning,armor,res:Math.max(0,d-(b.breach?25:0)),ref:r+(j===5&&p<=50?4:0),int:i,raw:b.power*mult,
+ return {phase,digital,warning,armor,res:Math.max(0,d-(b.breach?(j===14?65:25):0)),ref:r+(j===5&&p<=50?4:0),int:i,raw:b.power*mult,
   penalty:equip(s,'EQ08')?0:j===2&&p>50&&effective(s,2)<12?20:j===7&&p<=60&&effective(s,2)<15?15:0}
 }
 const active={1:[2,5,20,10],2:[2,5,30,15],3:[3,6,35,0],4:[3,5,45,20],5:[3,6,40,0],50:[3,6,55,20],37:[0,5],33:[0,5],21:[0,3],22:[0,3],23:[0,3],24:[0,4]}
+export const techniques={
+ 'weapon/melee':{id:'counter',name:'Контрудар',st:15,factor:1.55,aim:8,desc:'После защиты · входящий физический урон −30%'},
+ 'weapon/standard':{id:'suppress',name:'Подавление',st:20,factor:.9,aim:10,desc:'При попадании входящий физический урон −35%'},
+ 'weapon/precision':{id:'pierce',name:'Бронебойный',st:25,factor:1.35,aim:-5,desc:'Игнорирует 55 брони · крит +10 п.п.'}
+}
+const technique=s=>techniques[eq[s.run.slots.primary]?.[2]]
+function strikeStats(s,id,x,y,digital=false,k=0){
+  const r=s.run,b=r.battle,j=b.i+1
+  const stat=digital?x.I:x.R,enemy=digital?y.int:y.ref
+  const low=metrics(s).human<metrics(s).max*.25
+  const common=.08*Number(grade(s,digital?1:0)>=3)+.15*hasT(s,64)+.3*(hasT(s,46)&&low)+.2*(has(s,31)&&b.hp<=.35*b.max)+.22*set(s,5)
+  const mult=common+(digital?netPower(s):1+(x.kit.physical||0)/100+.15*(hasT(s,57)&&[7,9,11,13].includes(j))+(b.os&&(b.active!==5||!x.w||eq[r.slots.primary]?.[2]==='weapon/melee'||[21,22,23].includes(k))?active[b.active][2]/100:0))
+  const repeat=b.last===id?(j===11?.8:j===15?.75:1):1
+  const pierce=!digital&&b.round===1&&master(s,0)
+  const armor=digital?y.res:Math.max(0,y.armor-(pierce?25:0)-(master(s,0)&&!s.chrome.on.length&&y.armor>=80?45:0)-(id==='pierce'?55:0))
+  const t=technique(s)
+  const aim=id==='power'?-12:t?.id===id?t.aim:0
+  const chance=clamp(80+2*(stat-enemy)+x.acc-y.penalty+aim,10,98)
+  const critRate=clamp(5+stat/2+x.crit+(id==='pierce'?10:0),5,45)
+  return {chance,critRate,armor,mult,repeat}
+}
+const physicalBase=(s,x,id)=>id==='attack'?x.a:id==='power'?1.65*x.a:technique(s)?.id===id?technique(s).factor*x.a:0
+export function forecastStrike(s,id,x=profile(s),y=intent(s)){
+ const base=physicalBase(s,x,id)
+ check(base>0)
+ const stats=strikeStats(s,id,x,y)
+ const raw=base*stats.mult*stats.repeat
+ const amount=(spread,crit)=>s.run.battle.i===13?0:damageAt(raw,stats.armor,spread,1,crit)
+ return {...stats,min:amount(.9,1),max:amount(1.1,1),critical:amount(1.1,1.5)}
+}
+function counterStats(s,x,y,factor){
+ const b=s.run.battle
+ if(b.blind)factor*=.6
+ if(b.shield)factor*=.5
+ if(!y.digital&&b.jam)factor*=.55
+ if(b.os&&b.active===3)factor*=.85
+ if(b.os&&b.active===5&&!y.digital)factor*=.65
+ const chance=clamp(80+2*(y.digital?y.int-x.I:y.ref-x.R),10,98)
+ const armor=y.digital?x.res:x.armor+30*(has(s,40)&&b.hp<=.25*b.max)
+ return {chance,armor,factor}
+}
+export function incomingForecast(s,block=false){
+ const x=profile(s),y=intent(s),reply=counterStats(s,x,y,block?.4:1)
+ const amount=spread=>pain(s,damageAt(y.raw,reply.armor,spread,reply.factor,1))
+ return {...reply,min:amount(.9),max:amount(1.1)}
+}
 export function moves(s){
  const b=s.run.battle,x=profile(s),y=intent(s)
  if(b.deal)return [{id:'deal',name:'Принять сделку · конец без победы'},{id:'refuse',name:'Отказаться и продолжить'}]
@@ -58,18 +104,28 @@ export function moves(s){
  }
  const dodge=clamp(5*Number(grade(s,3)>=2)+(50+2*(x.R-y.ref)+(b.os?active[b.active][3]:0))*(has(s,30)?1.1:1),15,90)
  const flee=clamp((55+2*(x.R-y.ref))*(has(s,49)?1.15:1)*(hasT(s,63)?1.15:1),10,90)
- const hit=80+2*(x.R-y.ref)+x.acc-y.penalty
- add('attack','Удар · '+clamp(hit,10,98)+'%',0,0,'','+5 сил')
- add('power','Мощный · '+clamp(hit-12,10,98)+'%',grade(s,0)>=2?20:25,0,'','×1,65 урона')
+ const strike=(id,name,cost,desc,lock='')=>{
+  const f=forecastStrike(s,id,x,y)
+  const hint=b.i===13?'Физический иммунитет':f.min+'–'+f.max+' урона · крит '+f.critRate+'% до '+f.critical+(f.repeat<1?' · повтор −'+Math.round(100-100*f.repeat)+'%':'')
+  add(id,name+(b.i===13?'':' · '+f.chance+'%'),cost,0,lock,hint+' · '+desc)
+ }
+ strike('attack','Удар',0,'+5 сил')
+ strike('power','Мощный',grade(s,0)>=2?20:25,'×1,65 урона')
+ const t=technique(s)
+ if(t)strike(t.id,t.name,t.st,t.desc,t.id==='counter'&&b.last!=='block'?'Сначала выбери защиту':'')
  add('block','Защита',0,0,'','−60% урона · +25 сил')
  add('dodge','Уклонение · '+Math.round(dodge)+'%',15)
- if(s.run.slots.secondary)add('swap','Сменить оружие')
+ if(s.run.slots.secondary){
+  const slots=s.run.slots
+  const other=profile({...s,run:{...s.run,slots:{...slots,primary:slots.secondary,secondary:slots.primary}}})
+  add('swap','Сменить · '+eq[slots.secondary][1],0,0,'','Атака '+x.a+' → '+other.a+' · входящий урон −30% на этот ход')
+ }
  if(equip(s,'EQ09'))add('kit','Аптечка',0,0,!s.run.kit||b.used?'Израсходована':b.hp===b.max?'HP полное':'','+20% HP')
  if(deck(s)&&master(s,1))add('feedback','Обратный ток',0,3,b.mute===-1?'Подавлено':'','×1,25 сети · при попадании −40% входящего урона на ход')
  if(deck(s))for(const [id,name,cost,desc] of quick){
   const k=+id.slice(1)
   if(k===5&&x.I<10||k===6&&!earned(s,'B04')||k===7&&(!has(s,10)||has(s,51))||k===8&&!set(s,6))continue
-  add(id,name,0,+cost,b.mute===-1||b.mute===-2&&k>=7?'Подавлено':'',desc)
+  add(id,name,0,+cost,b.mute===-1||b.mute===-2&&k>=7?'Подавлено':'',k===5&&b.i===13?'Уязвимость Blackwall · −65 сопротивления на 4 действия при попадании':desc)
  }
  for(const k of Object.keys(active).map(Number))if(has(s,k)){
   const lock=b.mute===k?'Подавлено':b.cd[k]?'Откат · '+b.cd[k]:active[k][0]&&b.os?'Уже активен':k===33&&b.hp===b.max?'HP полное':''
@@ -80,8 +136,10 @@ export function moves(s){
  return options.map(o=>({...o,dodge,flee}))
 }
 const cooldown=(s,k)=>Math.max(1,Math.ceil(active[k][1]*(has(s,15)?.6:1))-Number(has(s,14)))
-const damage=(s,raw,armor,m=1,crit=1)=>Math.max(1,Math.round(raw*100/(100+armor)*(.9+roll(s)/500)*Math.max(.2,m)*crit))
+const damageAt=(raw,armor,spread,m,crit)=>Math.max(1,Math.round(raw*100/(100+armor)*spread*Math.max(.2,m)*crit))
+const damage=(s,raw,armor,m=1,crit=1)=>damageAt(raw,armor,.9+roll(s)/500,m,crit)
 export const loot=['EQ03','CY18','CY29','','EQ04','CY44','EQ05','','CY52','EQ07','','','EQ11','','']
+export const bossLP=(s,i)=>i===14&&s.legacy.archive.some(v=>v.winsB.includes('B15'))?120:bosses[i].lp
 export function rewardName(i){
  const id=loot[i]
  if(id?.startsWith('CY'))return gear[id].name+' · склад имплантов'
@@ -98,7 +156,7 @@ function win(s,b){
  if(b.i===14)unlock(s,'T64')
  if(b.final){r.legend=true;flag(s,'final'+b.final)}
  if(b.i===7||b.i===12){const n=b.i===7?22:25;r.story[n]={...(r.story[n]||{}),dead:true}}
- r.msg=g.name+' · победа. +'+g.lp+' LP в конце жизни. '+rewardName(b.i)
+ r.msg=g.name+' · победа. +'+bossLP(s,b.i)+' LP в конце жизни. '+rewardName(b.i)
 }
 export function fight(s,id,e){
  const r=s.run,b=r.battle,m=moves(s).find(v=>v.id===id)
@@ -113,7 +171,8 @@ export function fight(s,id,e){
  const med=()=>b.hp=Math.min(b.max,b.hp+Math.round(.2*b.max*healing(s)))
  const sync=()=>s.hp=Math.max(1,Math.round(b.hp*ceiling(s)/b.max))
  if(id==='leave'&&roll(s)<m.flee){sync();r.battle=null;r.msg='Уход из боя · без награды';return}
- if(id==='swap'){const w=r.slots.primary;r.slots.primary=r.slots.secondary;if(w)r.slots.secondary=w;else delete r.slots.secondary}
+ if(id==='counter'&&!y.digital)incoming=.7
+ if(id==='swap'){incoming=.7;const w=r.slots.primary;r.slots.primary=r.slots.secondary;if(w)r.slots.secondary=w;else delete r.slots.secondary}
  if(id==='block'){incoming=.4;b.st=Math.min(x.st,b.st+25)}
  if(id==='dodge'){evaded=roll(s)<m.dodge;incoming=.8}
  if(id==='kit'){med();r.kit=false;b.used=true}
@@ -131,37 +190,30 @@ export function fight(s,id,e){
  if(q===6)b.shield=true
  if(q>=7)corrupt(s,q===7?5:10)
  const digital=!!q||id==='wire'||id==='feedback'
- const base=id==='feedback'?1.25*x.n:id==='attack'?x.a:id==='power'?1.65*x.a:id==='wire'?.85*x.n:q?[0,1,.8,0,0,.5,.75,1.75,2.2][q]*x.n:({21:1.5*x.melee,22:1.45*x.melee,23:1.25*x.melee,24:1.6*x.std})[k]||0
+ const base=id==='feedback'?1.25*x.n:physicalBase(s,x,id)|| (id==='wire'?.85*x.n:q?[0,1,.8,0,0,.5,.75,1.75,2.2][q]*x.n:({21:1.5*x.melee,22:1.45*x.melee,23:1.25*x.melee,24:1.6*x.std})[k]||0)
  if(id==='attack')b.st=Math.min(x.st,b.st+5)
  const fire=b.fire;b.fire=0
  if(base){
-  const stat=digital?x.I:x.R,enemy=digital?y.int:y.ref
-  const low=metrics(s).human<metrics(s).max*.25
-  const common=.08*Number(grade(s,digital?1:0)>=3)+.15*hasT(s,64)+.3*(hasT(s,46)&&low)+.2*(has(s,31)&&b.hp<=.35*b.max)+.4*set(s,5)
-  const mult=common+(digital?netPower(s):1+(x.kit.physical||0)/100+.15*(hasT(s,57)&&[7,9,11,13].includes(j))+(b.os&&(b.active!==5||!x.w||eq[r.slots.primary]?.[2]==='weapon/melee'||[21,22,23].includes(k))?active[b.active][2]/100:0))
-  const repeat=b.last===id?(j===11?.8:j===15?.75:1):1
+  const {chance,critRate,armor,mult,repeat}=strikeStats(s,id,x,y,digital,k)
   if(j===14&&!digital)hit='Иммунитет'
-  else if(roll(s)>=clamp(80+2*(stat-enemy)+x.acc-y.penalty-(id==='power'?12:0),10,98))hit='Промах'
+  else if(roll(s)>=chance)hit='Промах'
   else{
-   const crit=roll(s)<clamp(5+stat/2+x.crit,5,45)
-   const pierce=!digital&&b.round===1&&master(s,0)
-   out=damage(s,base*mult*repeat,digital?y.res:Math.max(0,y.armor-(pierce?25:0)),1,crit?1.5:1)
+   const crit=roll(s)<critRate
+   out=damage(s,base*mult*repeat,armor,1,crit?1.5:1)
+   if(id==='suppress'&&!y.digital)incoming*=.65
    if(id==='feedback')b.blind=true
    if(crit)hit='Крит'
    if(q===2)b.fire=damage(s,.35*x.n*mult,y.res)
-   if(q===5)b.breach=3
+   if(q===5)b.breach=j===14?5:3
   }
  }
  b.last=id;b.left=Math.max(0,b.left-out)
  if(b.left>0){
-  if(b.blind)incoming*=.6
-  if(b.shield)incoming*=.5
+  const reply=counterStats(s,x,y,incoming)
   b.blind=b.shield=false
-  if(!y.digital&&b.jam){incoming*=.55;b.jam=false}
-  if(b.os&&b.active===3)incoming*=.85
-  if(b.os&&b.active===5&&!y.digital)incoming*=.65
-  if(!evaded&&roll(s)<clamp(80+2*((y.digital?y.int-x.I:y.ref-x.R)),10,98)){
-   loss=pain(s,damage(s,y.raw,y.digital?x.res:x.armor+30*(has(s,40)&&b.hp<=.25*b.max),incoming))
+  if(!y.digital)b.jam=false
+  if(!evaded&&roll(s)<reply.chance){
+   loss=pain(s,damage(s,y.raw,reply.armor,reply.factor))
    b.hp=Math.max(0,b.hp-loss)
    if(has(s,32)&&b.hp>0&&b.hp<=.25*b.max&&!b.bio){med();b.bio=true}
   }

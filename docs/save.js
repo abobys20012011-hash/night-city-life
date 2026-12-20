@@ -22,20 +22,21 @@ function hash(s       ){
  return n>>>0
 }
 export function encode(state     ,revision       ,savedAt=Date.now()){
- const data={schemaVersion:8,contentVersion:6,balanceVersion:13,revision,savedAt,state}
+ const data={schemaVersion:8,contentVersion:6,balanceVersion:14,revision,savedAt,state}
  return JSON.stringify({...data,checksum:hash(JSON.stringify(data))})
 }
 // First supported schema. Future migrations must operate on a parsed copy.
 export function decode(raw       )     {
  check(typeof raw==='string'&&raw.length<8000000)
  const {checksum,...data}=JSON.parse(raw)
- check(checksum===hash(JSON.stringify(data))&&((data.schemaVersion===8&&data.contentVersion===6&&[11,12,13].includes(data.balanceVersion))||(data.schemaVersion===1&&data.contentVersion===1&&[1,2].includes(data.balanceVersion))||(data.schemaVersion===2&&data.contentVersion===2&&[3,4].includes(data.balanceVersion))||(data.schemaVersion===3&&data.contentVersion===2&&data.balanceVersion===5)||(data.schemaVersion===4&&data.contentVersion===2&&data.balanceVersion===6)||(data.schemaVersion===5&&data.contentVersion===3&&data.balanceVersion===7)||(data.schemaVersion===6&&data.contentVersion===4&&[8,9].includes(data.balanceVersion)))&&integer(data.revision,1e12)&&integer(data.savedAt,1e15))
+ check(checksum===hash(JSON.stringify(data))&&((data.schemaVersion===8&&data.contentVersion===6&&[11,12,13,14].includes(data.balanceVersion))||(data.schemaVersion===1&&data.contentVersion===1&&[1,2].includes(data.balanceVersion))||(data.schemaVersion===2&&data.contentVersion===2&&[3,4].includes(data.balanceVersion))||(data.schemaVersion===3&&data.contentVersion===2&&data.balanceVersion===5)||(data.schemaVersion===4&&data.contentVersion===2&&data.balanceVersion===6)||(data.schemaVersion===5&&data.contentVersion===3&&data.balanceVersion===7)||(data.schemaVersion===6&&data.contentVersion===4&&[8,9].includes(data.balanceVersion)))&&integer(data.revision,1e12)&&integer(data.savedAt,1e15))
  check(!/[<>]/.test(JSON.stringify(data.state)))
  const s     =data.state
  if(data.schemaVersion>=6&&s.city?.rep?.length===16&&s.city?.shifts?.length===10){
   s.city.rep.push(0)
   s.city.shifts.push(0)
  }
+ if(data.schemaVersion===8&&data.balanceVersion<14&&s.run?.battle&&s.chrome.on.includes('CY52'))s.run.battle.oldFrame=true
  if(data.schemaVersion===8){validateProfile(s.legacy,s.perks);validateRun(s)}
  if(data.schemaVersion===1){
   check(!('cred' in s)&&!('completed' in s))
@@ -55,7 +56,7 @@ export function decode(raw       )     {
   s.run.tiers[0]=s.totals.wins-high;s.run.tiers[1]=high
   if(s.active&&!s.end&&s.age>=26){s.run.choice=s.age>=36?18:13;drawGoals(s)}
  }
- const b=create(s.path,s.name,s.seed,s.legacy,s.perks,s.run.old,s.run.hidden)
+ const b=create(s.path,s.name,s.seed,s.legacy,s.perks,s.run.old,s.run.hidden,s.run.counters.preferred||0)
  if(trial(s)){check(integer(trial(s),6)&&s.legacy.archive.length>=2);b.run.counters.trial=trial(s)}
  if(s.run.routines)b.run.routines=s.run.routines
  validateCity(s)
@@ -99,7 +100,7 @@ export function decode(raw       )     {
    if(e.outcome!==undefined){
     check(integer(e.outcome,4)&&typeof e.prepared==='boolean'&&e.won===(e.outcome<2))
     const rate=[1.5,1,.55,0,0][e.outcome]
-    check(integer(e.cash,Math.ceil(g.max*6*rate)+Number(rate>0))&&e.cash>=Math.round(g.min*(g.kind===2&&g.tier>=3?.85:1)*(trial(s)===1?.7:1)*Math.min(.84,[0,1,1,1,.93,.84,.74][g.tier]*.84)*rate))
+    check(integer(e.cash,Math.ceil(g.max*6*rate)+Number(rate>0))&&e.cash>=Math.round(g.min*(g.kind===2&&g.tier>=3?.85:1)*(trial(s)===1?.7:1)*Math.min(.84,[0,1,1,1,.93,.84,.74][g.tier]*.84)*(e.outcome===2&&g.tier>=3?.05:rate)))
    }else check(e.won?integer(e.cash,Math.ceil(g.max*1.25))&&e.cash>=g.min:e.cash===0)
    continue
   }
@@ -123,6 +124,8 @@ function validateRun(s){
   if(n['pathCase'+i]!==undefined)check(integer(n['pathCase'+i],3))
   if(n['attemptSpec'+i]!==undefined)check(integer(n['attemptSpec'+i],s.age))
  }
+ if(s.run.counters.reserve!==undefined)check(s.age>=142&&[1,2].includes(s.run.counters.reserve))
+ if(s.run.counters.therapyAt!==undefined)check(integer(s.run.counters.therapyAt,s.age))
  if(s.run.counters.silentAt!==undefined)check(integer(s.run.counters.silentAt,s.age))
  const r=s.run,base=freshRun()
  check(r&&Object.keys(base).every(k=>Object.hasOwn(r,k))&&typeof r.old==='boolean'&&r.hidden.every(i=>integer(i,64)&&i>=46))

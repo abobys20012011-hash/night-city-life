@@ -1,6 +1,6 @@
 import {chapters} from './specs.js'
-import {trial,trialDone,handles} from './perks2.js'
-import {bosses,goals} from './catalog.js'
+import {trait,earnedTraits,trial,trialDone,challengeMet,handles} from './perks2.js'
+import {bosses,goals,actors} from './catalog.js'
 import {hasT} from './rules.js'
 import {paths,families,check} from './content.js'
 import {gear} from './chrome.js'
@@ -74,7 +74,13 @@ function facts(s     ){
  const c=s.city,base=birthStats(s.path,s.perks)
  const r=s.run,k=r.active
  const goal=k&&r.flags.includes('done'+k)&&!(k==='GE02'&&r.flags.includes('chrome')||k==='NO04'&&c.shifts[0])?k:''
- return {masters:[0,1,2,3,4].filter(i=>chapters(s,i)===3),saved100k:pendingBadge(s,8),woreFive:pendingBadge(s,9),trial:trial(s),titles:handles(s),favorite:Object.keys(r.counters).filter(k=>/^useEQ[0-9]+$/.test(k)).sort((a,b)=>r.counters[b]-r.counters[a])[0]?.slice(3)||"",economy:13,earned:s.totals.earned,careerTotal:c.shifts.reduce((v,n)=>v+n,0),friends:c.contacts.filter(p=>!p.lost&&p.bond[1]>=75).length+Object.values(r.story).filter(p=>!p.dead&&p.bond>=75).length,tiers:r.tiers,goal,winsB:r.wins,events:r.flags.filter(x=>/^(END_|final|cycleEnd)/.test(x)),born:hasT(s,35),id:identity(s),name:s.name,path:s.path,seed:s.seed,end:s.end,age:s.age,cred:s.cred,jobs:s.totals.jobs,wins:s.totals.wins,
+ // Keep only outcomes witnessed during this life, never mutable story objects.
+ const voices=Object.entries(r.story).flatMap(([key,p])=>{
+  const outcome=p.dead?'lost':p.betrayed?'cut':p.finish===3?'ally':p.finish===2?'resolved':p.finish===1?'broken':p.bond>=75?'close':''
+  return outcome&&p.visits>0?[{id:Number(key),outcome}]:[]
+ })
+ const personalityIds=earnedTraits.flatMap((_,i)=>trait(s,i)?[i]:[])
+ return {personalityIds,voices,expandedAwards:true,masters:[0,1,2,3,4].filter(i=>chapters(s,i)===3),saved100k:pendingBadge(s,8),woreFive:pendingBadge(s,9),trial:trial(s),titles:handles(s),favorite:Object.keys(r.counters).filter(k=>/^useEQ[0-9]+$/.test(k)).sort((a,b)=>r.counters[b]-r.counters[a])[0]?.slice(3)||"",economy:14,challenge:challengeMet(s),mirrorRepeat:s.legacy.archive.some(v=>v.winsB.includes('B15')),earned:s.totals.earned,careerTotal:c.shifts.reduce((v,n)=>v+n,0),friends:c.contacts.filter(p=>!p.lost&&p.bond[1]>=75).length+Object.values(r.story).filter(p=>!p.dead&&p.bond>=75).length,tiers:r.tiers,goal,winsB:r.wins,events:r.flags.filter(x=>/^(END_|final|cycleEnd)/.test(x)),born:hasT(s,35),id:identity(s),name:s.name,path:s.path,seed:s.seed,end:s.end,age:s.age,cred:s.cred,jobs:s.totals.jobs,wins:s.totals.wins,
   levels:s.stats.reduce((v,n,i)=>v+n-base[i],0),cash:s.cash,gear:[...s.chrome.on],kids:c.kids.length,married:c.spouse>=0,
   firms:c.biz.filter(Boolean).length,home:c.home>=0,shifts:Math.max(...c.shifts),max:s.stats.filter(x=>x>=20).length,int:s.stats[3]}
 }
@@ -103,7 +109,19 @@ export const badges       =[
  ['Предел',4,'Базовый атрибут 20',r=>r.max>0],['Двойной пик',8,'Два базовых атрибута 20',r=>r.max>=2],
  ['Ключи',2,'Своё жильё',r=>r.home],['Основатель',3,'Свой бизнес',r=>r.firms>0],
  ['Шесть цифр',5,'100 000 €$ на счету',r=>r.cash>=100000||!!r.saved100k],['Новая оболочка',3,'Пять активных имплантов',r=>r.gear.length>=5||!!r.woreFive],
- ['Стаж',2,'Десять смен в одной отрасли',r=>r.shifts>=10],['Долгожитель',5,'80 лет',r=>r.age>=160]]
+ ['Стаж',2,'Десять смен в одной отрасли',r=>r.shifts>=10],['Долгожитель',5,'80 лет',r=>r.age>=160],
+ ['Первая дуэль',2,'Победить босса',r=>r.winsB.length>0],
+ ['Охотник',4,'Победить пять боссов за жизнь',r=>r.winsB.length>=5],
+ ['За гранью',5,'Победить Mirror',r=>r.winsB.includes('B15')],
+ ['Высшая лига',3,'Выполнить заказ VI уровня',r=>r.tiers[5]>0],
+ ['Весь город',4,'Успех на всех шести уровнях заказов',r=>r.tiers.every(n=>n>0)],
+ ['Свои люди',3,'Три близких друга к концу жизни',r=>r.friends>=3],
+ ['Портфель',4,'Владеть четырьмя предприятиями',r=>r.firms===4],
+ ['Миллионер',4,'Миллион на счету в конце жизни',r=>r.cash>=1e6],
+ ['Мастер дела',3,'Освоить специализацию до конца',r=>r.masters.length>0],
+ ['Громкое имя',2,'Получить прозвище',r=>r.titles.length>0],
+ ['Вызов принят',3,'Выполнить цель испытания',r=>!!r.trial&&r.challenge],
+ ['Своим путём',3,'Завершить жизнь с выполненной амбицией',r=>!!r.goal]]
 export function spent(t     ){
  check(t&&Object.getPrototypeOf(t)===Object.prototype)
  let sum=0
@@ -122,13 +140,13 @@ export function ledger(p        ){
   const ending=endings.findIndex(e=>e[3](r)),first=!seen.has(ending)
   seen.add(ending)
   const fresh         =[]
-  badges.forEach((b,i)=>{if(!won.has(i)&&b[3](r)){won.add(i);fresh.push(i)}})
-  const parts                      ={'Возраст':(r.age-16)*10,'Уровни':r.levels*50,'Гиги':r.tiers.reduce((v,n,i)=>v+n*[10,25,50,100,300,800][i],0),'Боссы':r.winsB.reduce((v,k)=>v+bosses.find(b=>b.id===k).lp*100,0),'Амбиция':r.goal?100*goals[r.goal][2]:0,
+  badges.forEach((b,i)=>{if((i<12||r.expandedAwards)&&!won.has(i)&&b[3](r)){won.add(i);fresh.push(i)}})
+  const parts                      ={'Возраст':(r.age-16)*10,'Уровни':r.levels*50,'Гиги':r.tiers.reduce((v,n,i)=>v+n*[10,25,50,100,300,800][i],0),'Боссы':r.winsB.reduce((v,k)=>v+(r.economy===14&&k==='B15'&&r.mirrorRepeat?120:bosses.find(b=>b.id===k).lp)*100,0),'Амбиция':r.goal?100*goals[r.goal][2]:0,
    'Street Cred':Math.floor(r.cred/10)*200,'Капитал':Math.min(10,Math.floor(r.cash/10000))*100,'Имущество':(Number(r.home)+r.firms*2)*100,
    'Карьера':Math.min(10,Math.floor(r.shifts/5))*100,'Семья':(Number(r.married)+Math.min(3,r.kids))*100,
    'Концовка':endings[ending][1]*100,'Первое открытие':first?500:0,'Достижения':fresh.reduce((n,i)=>n+badges[i][1]*100,0)}
   // Prices and previous payouts stay frozen for archived lives.
-  if(r.economy===12||r.economy===13){
+  if(r.economy===12||(r.economy===13||r.economy===14)){
    parts['Гиги']=r.tiers.reduce((v,n,i)=>v+Math.round((Math.min(n,12)+.45*Math.max(0,n-12))*[15,30,55,100,240,500][i]),0)
    parts['Street Cred']=Math.min(20,Math.floor(r.cred/10))*150
    parts['Карьера']=Math.min(5000,r.shifts*65+Math.max(0,r.careerTotal-r.shifts)*25)
@@ -137,7 +155,7 @@ export function ledger(p        ){
    parts['Семья']=(Number(r.married)*3+Math.min(3,r.kids)*3)*100
    parts['Имущество']=(Number(r.home)*3+r.firms*3)*100
    parts['Уровни']=r.levels*70
-   if(r.economy===13){
+   if((r.economy===13||r.economy===14)){
     parts['Карьера']=Math.min(8500,Math.min(80,r.shifts)*78+Math.max(0,r.shifts-80)*38+(r.careerTotal-r.shifts)*32)
    }
   }
@@ -145,8 +163,9 @@ export function ledger(p        ){
   const factor=({retire:.8,legend:1.5,operation:1.2})[r.end]||1
   const gross=Object.values(parts).reduce((a,b)=>a+b,0)
   const adjusted=Math.round(gross*factor*(r.born?1.2:1))
-  const lp=adjusted+(trialDone(r)?2000:0)
-  if(trialDone(r))parts['Испытание']=2000
+  const challengeLP=r.economy===14&&!r.challenge?1000:2000
+  const lp=adjusted+(trialDone(r)?challengeLP:0)
+  if(trialDone(r))parts['Испытание']=challengeLP
   if(factor!==1||r.born)parts['Итог ×'+factor+(r.born?' · Born Legend ×1,2':'')]=adjusted-gross
   total+=lp
   return {r,ending,first,fresh,parts,lp}
@@ -174,11 +193,14 @@ export function validateProfile(p        ,perks     ){
  for(const r of p.archive){
   check(typeof r.name==='string'&&/^[\p{L}\p{N} _.-]{1,18}$/u.test(r.name)&&typeof r.path==='string'&&Object.hasOwn(paths,r.path)&&r.id===r.seed+'-'+r.path+'-'+r.name&&!ids.has(r.id))
   for(const k of ['saved100k','woreFive'])if(r[k]!==undefined)check(typeof r[k]==='boolean')
+  if(r.personalityIds!==undefined)check(Array.isArray(r.personalityIds)&&r.personalityIds.length<=earnedTraits.length&&r.personalityIds.every(i=>Number.isInteger(i)&&i>=0&&i<earnedTraits.length)&&new Set(r.personalityIds).size===r.personalityIds.length)
+  if(r.voices!==undefined)check(Array.isArray(r.voices)&&r.voices.length<=actors.length&&r.voices.every(v=>v&&Number.isInteger(v.id)&&v.id>=0&&v.id<actors.length&&['lost','cut','close','ally','resolved','broken'].includes(v.outcome))&&new Set(r.voices.map(v=>v.id)).size===r.voices.length)
   if(r.masters!==undefined)check(Array.isArray(r.masters)&&r.masters.length<=5&&new Set(r.masters).size===r.masters.length&&r.masters.every(i=>Number.isInteger(i)&&i>=0&&i<=4))
+  if(r.economy===14)check(typeof r.challenge==='boolean'&&typeof r.mirrorRepeat==='boolean')
   if(r.trial!==undefined)check(Number.isInteger(r.trial)&&r.trial>=0&&r.trial<=6&&(!r.trial||ids.size>=2))
   if(r.titles!==undefined)check(Array.isArray(r.titles)&&r.titles.every(v=>typeof v==='string'))
   if(r.favorite)check(/^EQ[0-9]+$/.test(r.favorite))
-  if(r.economy===12||r.economy===13){
+  if(r.economy===12||(r.economy===13||r.economy===14)){
    check([r.earned,r.careerTotal,r.friends].every(n=>Number.isSafeInteger(n)&&n>=0)&&r.careerTotal>=r.shifts)
   }
   ids.add(r.id)

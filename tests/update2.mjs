@@ -77,7 +77,7 @@ test('all voluntary challenge saves, no early LP, legacy remains after True Begi
   if(i===6)assert.deepEqual(b.perks,{})
   if(i===1)assert(offer(b,'arena').max<offer(adult(51,a.legacy),'arena').max)
   b.city.shifts[1]=25;b=save(dispatch(b,{type:'retire'}))
-  assert.equal(ledger(b.legacy).rows.at(-1).parts['Испытание'],2000)
+  assert.equal(ledger(b.legacy).rows.at(-1).parts['Испытание'],i===6?2000:1000)
   assert.equal(adult(90,b.legacy).perks.salary,1)
  }
 })
@@ -89,7 +89,7 @@ test('late investments, second squad, gig bonus and rehabilitation',()=>{
  assert.equal(taskForce(a).list.length,2)
  a=save(act(a,'squad:0'));a=save(act(a,'squad:0'))
  assert.throws(()=>act(a,'squad:0'))
- a.chrome.loss=5;a=save(dispatch(a,{type:'turn'}));assert.equal(a.chrome.loss,3)
+ a.chrome.loss=5;a=save(dispatch(a,{type:'turn'}));assert.equal(a.chrome.loss,1)
  let bonus=0
  for(let seed=1;seed<=20;seed++){
   const b=adult(seed),g=save(dispatch(b,{type:'gig',id:'night32',prep:true}))

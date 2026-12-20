@@ -1,5 +1,6 @@
+import {budget} from './engine.js'
 import {equipment,bosses} from './catalog.js'
-import {eq,profile} from './combat.js'
+import {eq,profile,techniques} from './combat.js'
 import {slotFor,fitted,resale} from './campaign.js'
 const slots={primary:'Основное',secondary:'Запасное',head:'Голова',face:'Лицо',armor:'Торс',legs:'Ноги',feet:'Обувь',gadget:'Гаджет',accessory:'Аксессуар'}
 const types={weapon:'Оружие',...slots}
@@ -61,8 +62,11 @@ function inspect(s,id,slot){
  slot=slot||(weapon?'primary':slotFor(id))
  const removing=r.slots[slot]===id,boss=bosses.findIndex(b=>b.id===price)
  const before=profile(s),after=profile({...s,run:{...r,slots:fitted(r.slots,id,slot)}})
+ const reserve=slot==='secondary'&&!removing
+ const active=reserve?profile({...s,run:{...r,slots:{...fitted(r.slots,id,slot),primary:id,secondary:r.slots.primary}}}):after
+ const tech=techniques[row[2]]
  const changes=Object.keys(stats).filter(k=>k!=='power').map(k=>{
-  const v=before[k]??before.kit[k]??0,w=after[k]??after.kit[k]??0
+  const v=before[k]??before.kit[k]??0,w=active[k]??active.kit[k]??0
   return v===w?'':'<div class="row"><span>'+stats[k]+'</span><b class="'+(w>v?'green':'red')+'">'+v+' → '+w+unit(k)+'</b></div>'
  }).join('')
  const target=eq[r.slots[slot]]?.[1]||'Пусто'
@@ -74,12 +78,13 @@ function inspect(s,id,slot){
  }else if(boss>=0)actions=btn('track:'+boss,'Победить · '+bosses[boss].name+' ›<small>'+bosses[boss].req+'</small>','option')
  else{
   const reason=s.age<32?'С 16 лет':s.cash<price?'Не хватает '+cash(price-s.cash):''
-  actions='<p>Цена <b class="gold">'+cash(price)+'</b> · '+(reason||'Останется '+cash(s.cash-price))+'</p>'+btn('x:shop:'+id+':'+slot,weapon?'Купить · '+slots[slot]:'Купить и надеть','primary',!!reason)+btn('x:shop:'+id,'Купить в гардероб','',!!reason)
+  actions='<p>Цена <b class="gold">'+cash(price)+'</b> · '+(reason||'Останется '+cash(s.cash-price)+' · после счетов '+cash(budget(s).after-price)+(budget(s).after<price?' · не хватит на счета':''))+'</p>'+btn('x:shop:'+id+':'+slot,weapon?'Купить · '+slots[slot]:'Купить и надеть','primary',!!reason)+btn('x:shop:'+id,'Купить в гардероб','',!!reason)
  }
  return '<div class="armTry" style="--tone:'+grades[grade][1]+'">'+icon(row)+'<b>'+grades[grade][0]+' · '+kind(row)+'</b><p>'+desc(row)+'</p>'+(note?'<p>'+note+'</p>':'')+
+ (tech?'<p class="gold">'+tech.name+' · '+tech.st+' сил базово</p><small>'+tech.desc+' · урон ×'+tech.factor.toLocaleString('ru-RU')+' · точность '+(tech.aim>0?'+':'')+tech.aim+' п.п.</small>':'')+
  (weapon?'<div class="filters">'+['primary','secondary'].map(k=>btn(cmd+k,slots[k],slot===k?'chosen':'')).join('')+'</div>':'')+
- '<small>'+(removing?'После снятия':slots[slot]+' · '+target)+'</small><div class="armDelta">'+(changes||'Параметры не изменятся')+'</div>'+
- (slot==='secondary'?'<p>Запасное оружие действует после переключения в бою.</p>':'')+actions+'</div>'
+ '<small>'+(removing?'После снятия':reserve?'После переключения · вместо '+(eq[r.slots.primary]?.[1]||'кулаков'):slots[slot]+' · '+target)+'</small><div class="armDelta">'+(changes||'Параметры не изменятся')+'</div>'+
+ (slot==='secondary'?'<p>Смена занимает ход. В этот ход входящий урон снижен на 30%.</p>':'')+actions+'</div>'
 }
 export function armoryClick(key,s,{popup,render}){
  const [,act,v,k]=key.split(':')

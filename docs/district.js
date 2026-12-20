@@ -1,9 +1,9 @@
 import {check} from './content.js'
 import {diplomacy,clamp,did,flag,inc,give,roll,maxLevel} from './rules.js'
-import {trial,property,estates,special,world} from './perks2.js'
+import {personality,trait,trial,property,estates,special,world} from './perks2.js'
 import {metrics,gear,plan} from './chrome.js'
 import {eq} from './combat.js'
-import {names,roles} from './city.js'
+import {rank,names,roles} from './city.js'
 import {effective,need,gain} from './engine.js'
 export const raids=[
  ['PROJECT: NIGHTFALL',35,180000,['Лаборатория Arasaka · внешняя охрана','Контейнер с прототипом','Ложный сигнал тревоги','Эвакуация через крышу']],
@@ -15,7 +15,7 @@ const cases=[
  ['Breaking Point','Стресс на пределе. Смена сорвана.','Клиника предлагает вернуться к работе под наблюдением.','−30 стресса'],
  ['Losing Yourself','В зеркале чужое лицо. Найди источник помех.','Врач готов восстановить нервные связи.','Снять до 20 накопленной потери HUM'],
  ['Hunted','Патруль ушёл, но на машине остался маяк.','Найди того, кто ведёт слежку.','−35 HEAT'],
- ['Nothing Left','На поминках тебе передали старую запись.','Исполни последнюю просьбу друзей.','−25 стресса'],
+ ['Nothing Left','На поминках тебе передали старую запись.','Исполни последнюю просьбу друзей.','−25 стресса и снятие черты «Сломленный»'],
  ['Downfall','Счета почти пусты. В архиве есть неоплаченный контракт.','Докажи, что заказ был выполнен.','+12 000 €$'],
  ['Digital Nightmare','Заражение оставило след в памяти.','Изолируй последнюю копию сигнала.','−30 Corruption'],
  ['Second Chance','После ранения осталась боль в груди.','Достань аппарат для восстановления тканей.','До +35 HP'],
@@ -45,10 +45,18 @@ const approaches=[
 const rivals=['Медный пёс','Немой','Тень порта','Север','Пилот']
 export const nemesis=s=>rivals[s.seed%5]
 export const cyber=['Оптика','Рефлектор','Броня','Маскировка']
+function recover(s){
+ const n=s.run.counters
+ if(!trait(s,7))return
+ s.run.flags=s.run.flags.filter(k=>k!=='trait7')
+ n.healedLosses=n.losses||0
+ n.healedAt=s.age
+ delete n.restSteps
+ delete n.restedAt
+}
 export function track(s,old,c){
  const r=s.run,n=r.counters,m=metrics(s),e=s.log[0]
  if(trial(s)===4&&s.city.heat>old.city.heat)s.city.heat=clamp(s.city.heat+Math.ceil((s.city.heat-old.city.heat)/2))
- if(c.type==='gig'&&e.mate?.includes('предательство'))flag(s,'trait0')
  if(c.type==='gig'&&!e.won&&e.outcome>=3&&!s.end&&!n.nem&&(e.deathCheck||s.city.heat>=50)){n.nem=1;n.back=s.age+2}
  if(c.type==='extra'&&c.id.startsWith('fight:')&&old.run.slots.primary)inc(s,'use'+old.run.slots.primary)
  if(c.type==='install'&&!e.failed)flag(s,'worn'+c.id)
@@ -59,8 +67,15 @@ export function track(s,old,c){
  }
  s.city.contacts.forEach((p,i)=>{if(p.lost&&!old.city.contacts[i].lost&&Math.max(...p.bond)>=60)inc(s,'losses')})
  if(c.type==='extra'&&old.run.encounter?.k===7&&old.run.encounter.type==='race'&&old.run.encounter.i===0&&c.id==='resolve:0')inc(s,'cold')
- const acquired=[false,n.kind0>=50,r.flags.filter(k=>k.startsWith('wornCY')).length>=8,n.survived>=3,n.cold>=3,false,n.kind2>=50,n.losses>=2]
- acquired.forEach((yes,i)=>{if(yes)flag(s,'trait'+i)})
+ if(c.type==='gig'&&e.won&&e.prepared)inc(s,'plannedWins')
+ if(trait(s,7)&&c.type==='act'&&c.id==='rest'&&n.restedAt!==s.age){
+  n.restedAt=s.age
+  if(inc(s,'restSteps')>=3)recover(s)
+ }
+ for(const t of personality(s)){
+  if(!t.active&&t.value>=t.goal)flag(s,'trait'+t.i)
+  if(trait(s,t.i)&&!trait(old,t.i))n['earnedAt'+t.i]=s.age
+ }
  const tags=[n.kind1>=50,m.used>=m.limit*.9&&m.human<m.max*.35,n.survived>=5,(n.anti||0)+(n.against||0)>=30,r.net>=6,r.wins.includes('B13'),s.totals.earned>=1e7,s.age>=120&&!r.old&&!did(s,'chrome')&&!s.chrome.on.length]
  tags.forEach((yes,i)=>{if(yes)flag(s,'title'+i)})
  n.peak=Math.max(n.peak||0,s.cash)
@@ -84,8 +99,9 @@ export function schedule(s){
 }
 export function canRaid(s,i){
  const a=raids[i]
- return !a||i===3&&!property(s,1)?'Закрыто':did(s,'raidPaid'+i)?'Завершено':s.age<36?'С 18 лет':s.cred<a[1]?'Нужно '+a[1]+' Cred':s.ap<3?'Нужно 3 AP':s.hp<=25?'Сначала восстанови HP':s.run.counters.retry>s.age?'Подготовка до следующего полугодия':''
+ return !a||i===3&&!property(s,1)?'Закрыто':did(s,'raidPaid'+i)?'Завершено':s.age<36?'С 18 лет':s.cred<a[1]?'Нужно '+a[1]+' Cred':s.ap<(barghestPass(s)?2:3)?'Мало AP':s.hp<=25?'Сначала восстанови HP':s.run.counters.retry>s.age?'Подготовка до следующего полугодия':''
 }
+export const barghestPass=s=>s.city.place===6&&rank(s,10)===3&&!did(s,'barghestPass')
 export function deepScene(s){
  const {kind,i,stage,miss}=s.run.encounter,n=s.run.counters
  const ops=kind===0,enemy=kind===2
@@ -117,6 +133,7 @@ export function resolveDeep(s,index){
   flag(s,'resolved'+i)
   if(!leave&&a.miss<2){
    if([0,3].includes(i))s.stress=Math.max(0,s.stress-(i?25:30))
+   if(i===3)recover(s)
    if(i===1)s.chrome.loss=Math.max(0,s.chrome.loss-20)
    if(i===2)s.city.heat=Math.max(0,s.city.heat-35)
    if(i===4)s.cash+=12000
@@ -152,7 +169,7 @@ export function project(s,id){
  const [,key,num]=id.split(':'),i=Number(num),n=s.run.counters
  check(Number.isInteger(i)&&i>=0)
  if(key==='raid'){
-  check(!canRaid(s,i));s.ap-=3;s.run.encounter={k:8,kind:0,i,stage:0,miss:0};return
+  check(!canRaid(s,i));if(barghestPass(s)){s.ap-=2;flag(s,'barghestPass')}else s.ap-=3;s.run.encounter={k:8,kind:0,i,stage:0,miss:0};return
  }
  if(key==='buy'){
   check(i<estates.length&&!buyReason(s,i));s.cash-=estates[i][1];flag(s,'estate'+i);s.run.msg=estates[i][0]+' · объект открыт';return

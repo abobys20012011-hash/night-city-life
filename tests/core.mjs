@@ -75,7 +75,7 @@ import {gigs} from '../src/gigs.ts'
 import {stories} from '../web/ru.js'
 const gig=(a,id)=>dispatch(a,{type:'gig',id})
 test('all gigs, deterministic roll, rewards and cooldown',()=>{
- assert.equal(Object.keys(gigs).length,44)
+ assert.equal(Object.keys(gigs).length,60)
  for(const id in gigs){
   assert.ok(stories[id]?.[1]||contracts[id])
   const results=new Set()

@@ -433,3 +433,19 @@ dialog:has(.rtDraft)>button.primary{margin:0;flex-shrink:0}
 .armDelta{margin:6px 0 12px;background:#0d0e13;padding:10px;border-left:2px solid var(--tone);font-size:15px}
 .armDelta .row{flex-wrap:wrap}
 @media(max-width:600px){.armGrid,.armSlots{grid-template-columns:repeat(2,minmax(0,1fr))}.armMeters{grid-template-columns:repeat(3,minmax(0,1fr))}.armGrid .armTile{padding:9px}.armTile .armIcon{height:66px}}
+
+.epilogue{margin:12px 0;padding:16px 14px;border-left:3px solid #5de7dc;background:linear-gradient(115deg,#103039,#11141e 82%);overflow-wrap:anywhere}
+.epilogue>small{color:#7ef4e9;letter-spacing:.23em}
+.epilogue h2{color:#ffdb78;font-size:clamp(20px,5vw,28px);line-height:1.15;margin:8px 0 12px}
+.epilogue p{color:#e1e9ee;font:400 16px/1.55 system-ui,sans-serif;letter-spacing:normal;text-transform:none;margin:10px 0}
+.epilogue details{border-top:1px solid #34525a;margin:8px 0 0}
+.epilogue summary{padding:12px 0;color:#9bebef;cursor:pointer}
+.personality .trait-row{display:grid;grid-template-columns:1fr auto;gap:5px 10px;padding:13px 0;border-top:1px solid #29414b;margin-top:8px}
+.personality .trait-row b{color:#ffdc81;overflow-wrap:anywhere}
+.personality .trait-row span{color:#88ebe0;font-variant-numeric:tabular-nums}
+.personality .trait-row :is(p,small,progress){grid-column:1/-1;margin:0;line-height:1.45}
+.personality .trait-row progress{height:5px;width:100%;margin:4px 0;accent-color:#66ded5}
+.personality summary{min-height:44px;padding:12px 0;cursor:pointer}
+.duelForecast{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:10px 0;padding:10px 0;border-block:1px solid #47313f;font-size:12px;line-height:1.35;color:#d9c9d6}
+.duelForecast b{display:block;color:#ffca76;font-size:14px}
+.duelForecast span:last-child b{color:#74e9cf}

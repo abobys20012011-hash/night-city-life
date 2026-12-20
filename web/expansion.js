@@ -1,13 +1,14 @@
+import {headline,chaptersFor,specials,epilogue} from './epilogue.js'
 import {arsenal} from './armory.js'
 import {pathsOfWork} from './specs.js'
 import {headlines,profile as citizen,builds,built,sponsor} from './living.js'
-import {trials,legendNames} from './perks2.js'
+import {earnedTraits,trials,legendNames} from './perks2.js'
 import {deepScene} from './district.js'
 import {jobScene} from './careers.js'
 import {record as socialRecord,scene} from './social.js'
 import {equipment,actors,bosses,talent,goals,combos} from './catalog.js'
-import {rewardName,intent,gate,moves,profile,eq,attr} from './combat.js'
-import {lesson,allowed,progress,complete,meet} from './goals.js'
+import {incomingForecast,bossLP,rewardName,intent,gate,moves,profile,eq,attr} from './combat.js'
+import {liveSteps,wealth,rarityCounts,lesson,allowed,progress,complete,meet} from './goals.js'
 import {ledger,spent,nodes,branches,endings,badges,pendingBadge,identity} from './legacy.js'
 import {scenes,operations,finales,canFinal,cycle,fate,odds,dispatch} from './campaign.js'
 import {paths,attributes,actions} from './content.js'
@@ -41,12 +42,12 @@ export const fast=s=>`<div class="shortcuts">${['goal','ops','arena','auto'].map
 const enemies=bosses.map(b=>b.req)
 export function warn(s,i){
  const g=bosses[i]
- return 'Смерть при поражении · '+(rescue(s)?rescue(s)+' готов':risk(s,g.risk)+'%')
+ return 'Смерть при поражении · '+(rescue(s)?rescue(s)+' пропустит проверку и потратит заряд':risk(s,g.risk)+'%')
 }
 export function endPreview(s,id){
  const next=dispatch(s,id==='retire'?{type:'retire'}:{type:'extra',id})
  const row=ledger(next.legacy).rows.find(v=>v.r.id===identity(next))
- return 'Итого '+lp(row.lp)+' · '+endings[row.ending][0]
+ return 'Итого '+lp(row.lp)+' · '+headline(row)
 }
 const cleanReward=(k,reward)=>{
  const grants={SK02:'Раньше открываются встречи с Роуг и Декстером',CO02:'Скидка 10% на Apogee и COX-2 при репутации Arasaka от 50 · заменяет скидку за Cred',NO05:'Доступ к покупке Phoenix Protocol',CO03:'Eternity и концовка Immortal',NO07:'Blackwall Core и концовка Last Frontier',SK06:'Талант The Unkillable и концовка Smasher Slayer'}
@@ -57,12 +58,29 @@ const cleanReward=(k,reward)=>{
 const goalCard=(s,k,select=false)=>{
  const [name,steps,value,reward]=goals[k],done=progress(s,k)
  const rows=steps.split('; ').map((v,i)=>{
-  const live=({SK07:[2,3],SK03:[0,1,2,3],GE06:[4],NO04:[0,5],GE02:[0],CO05:[2,4],GE08:[5]})[k]?.includes(i)
+  const live=liveSteps[k]?.includes(i)||k==='GE02'&&i===0
   const met=!select&&done[i]&&(!live||complete(s)===k)
-  const label=k==='SK07'&&i===2?'Розыск на момент отъезда · HEAT 0':k==='SK07'&&i===3?'Humanity при отъезде выше 60%':v
+  const label=k==='SK01'&&i===2?'Познакомиться с Дэвидом · Cred 15':k==='SK01'&&i===4?'Завершить Break the Cycle · Cred 45, доверие 60':k==='NO04'&&i===0?'Ни одной смены в карьере «Корпорация»':k==='CO03'&&i===3?'Экспериментальный Relic из операций':k==='SK07'&&i===2?'Розыск на момент отъезда · HEAT 0':k==='SK07'&&i===3?'Humanity при отъезде выше 60%':v
   return '<p class="goalstep '+(met?'green':'')+'"><span>'+(met?'✓':'○')+'</span><span>'+label+(!select&&live&&!met?'<small>'+(done[i]?'Сейчас соблюдается':'Проверяется при завершении')+'</small>':'')+'</span></p>'
  }).join('')
- return details(name+' · '+value+' LP',rows+'<small class="prize">'+cleanReward(k,reward)+'</small>'+(select?action('goal:'+k,'Выбрать','',false,'primary'):'')+(k==='SK07'&&done.slice(0,4).every(Boolean)&&!select?button('confirm:escape','Покинуть город'):'') ,!select)
+ const n=s.run.counters
+ const progressText={
+  SK02:'Посещено персонажей · '+Object.values(s.run.story).filter(p=>p.visits>0).length+' / 10',
+  SK03:'Для 90% нужно '+Math.ceil(.9*metrics(s).limit)+' объёма. Рост вместимости поднимает порог.',
+  CO02:'Корпоративные гиги · '+(n.corporate||0)+' / 35. Нужен Apogee или COX-2.',
+  CO04:'Нужно уйти от погони после утечки. Сдача не засчитывается.',
+  CO05:'Нейросовместимость · '+s.genes[1]+' / 80',
+  CO06:'Прибыльных точек · рекорд '+(n.producers||0)+' / 3 · пик дохода '+cash(n.passive||0),
+  NO01:'Заказы кочевников · '+(n.nomad||0)+' / 25',
+  NO02:'Заказы Пустошей · '+(n.badlands||0)+' / 40',
+  NO03:'Контрабанда · '+(n.smuggling||0)+' / 35 · пик дохода '+cash(n.passive||0),
+  NO06:'Против корпораций · '+(n.anti||0)+' / 15',
+  NO07:'Исследования · '+(n.research||0)+' / 30',
+  GE02:'Любая установка импланта нарушит условие до конца жизни.',
+  GE05:'Проверки · '+(n.survived||0)+' / 3. Защита пропускает бросок. Побед с шансом ниже 40% · '+(n.longshot||0)+' / 5.',
+  GE07:rarityCounts(s).map((count,j)=>['Редкие','Эпические','Легендарные','Именные','Запрещённые'][j]+' '+count+'/'+[10,5,5,3,1][j]).join(' · ')
+ }[k]
+ return details(name+' · '+value+' LP',(progressText?'<p>'+progressText+'</p>':'')+rows+'<small class="prize">'+cleanReward(k,reward)+'</small>'+(select?action('goal:'+k,'Выбрать','',false,'primary'):'')+(k==='SK07'&&done.slice(0,4).every(Boolean)&&!select?button('confirm:escape','Покинуть город'):'') ,!select)
 }
 export function required(s){
  const r=s.run
@@ -83,10 +101,12 @@ export function required(s){
  const b=r.battle
  if(!b)return ''
  const y=intent(s),x=profile(s),g=bosses[b.i],hidden=b.i===13
+ const raw=incomingForecast(s),guard=incomingForecast(s,true)
  return panel('Бой / '+g.id+' · Ход '+b.round,`<article class="duel">
  <small>ФАЗА 0${y.phase} · ${b.final?'ФИНАЛ':'ТИР '+g.tier}</small><h2>${g.name}</h2>
- ${hidden?'<p>Физический иммунитет · параметры скрыты</p>':line('Противник',b.left+' / '+b.top)+'<progress value="'+b.left+'" max="'+b.top+'"></progress>'}
+ ${hidden?'<p>Физический иммунитет · Q05 пробивает защиту на 4 действия</p>':line('Противник',b.left+' / '+b.top)+'<progress value="'+b.left+'" max="'+b.top+'"></progress>'}
  <div class="telegraph">${y.digital?'Сетевой удар':'Физическая атака'} ${hidden?'':'· сила '+Math.round(y.raw)} ${y.warning}<small>${warn(s,b.i)}${b.mute?' · Подавление активно':''}</small></div>
+ ${hidden||b.deal?'':'<div class="duelForecast"><span>Попадание врага <b>'+raw.chance+'%</b></span><span>Без блока <b>'+raw.min+'…'+raw.max+' HP</b></span><span>С блоком <b>'+guard.min+'…'+guard.max+' HP</b></span></div><small>Защита врага · броня '+y.armor+' · сеть '+y.res+' · твоя '+(y.digital?'цифровая защита ':'броня ')+raw.armor+'</small>'}
  <div class="meters">${[['HP',b.hp,b.max],['Силы',b.st,x.st],['RAM',b.ram,x.ram]].map(([name,v,m])=>`<div>${name} <b>${v}/${m}</b><progress max="${m}" value="${v}"></progress></div>`).join('')}</div>
  <small>${eq[r.slots.primary]?.[1]||'Кулаки'} · ${b.os?'ОС '+b.os+' ход. · ':''}Заражение ${r.corrupt}%</small>
  ${b.history.length?'<p class="gold">'+b.history[0]+'</p>':''}
@@ -97,16 +117,16 @@ const causes={boss:'Гибель в бою',operation:'Гибель в фина�
 function record(row,index){
  const {r,ending,parts,fresh,lp:value,first}=row
  const cocktail=['Неон','Бархат','Горизонт','Импульс','Сигнал'][r.seed%5]+' / '+r.name+' #'+(index+1)
- return card((r.winsB.includes('B13')||r.cred>=100||r.end==='legend'?'★ Именной коктейль · ':'Afterlife · ')+cocktail,`<h2>${endings[ending][0]}</h2><p>${endings[ending][2]}</p>
+ return card((r.winsB.includes('B13')||r.cred>=100||r.end==='legend'?'★ Именной коктейль · ':'Afterlife · ')+cocktail,`${epilogue(row,fate,finales)}
  <small>${paths[r.path].name} · ${r.age/2} г. · ${causes[r.end]} · Cred ${r.cred} · Гиги ${r.wins}/${r.jobs}</small>
  <p>${legendNames.filter(t=>r.titles?.includes(t)).join(' · ')}${r.favorite&&eq[r.favorite]?' · Любимое оружие · '+eq[r.favorite][1]:''}</p>
+ ${r.personalityIds?.length?details('Характер · '+r.personalityIds.length,r.personalityIds.map(i=>'<p>'+earnedTraits[i]+'</p>').join('')):''}
  ${r.masters?.length?'<p class="gold">Мастер · '+r.masters.map(i=>pathsOfWork[i].name).join(' / ')+'</p>':''}
  ${r.trial?'<small>'+trials[r.trial]+'</small>':''}
  <p>Боссы · ${r.winsB.map(id=>bosses.find(b=>b.id===id)?.name||id).join(', ')||'—'}<br>Хром · ${r.gear.map(k=>gear[k].name).join(', ')||'—'}</p>
  ${r.goal?goals[r.goal][0]:''}
- ${r.events.map(v=>'<p class="green">'+(v.startsWith('cycleEnd')?fate[+v.slice(-1)]:v.startsWith('final')?finales[+v.slice(-1)-1]:v)+'</p>').join('')}
  ${fresh.length?'<p class="gold">★ '+fresh.map(i=>badges[i][0]).join(' · ')+'</p>':''}
- ${details('+'+lp(value)+(first?' · новая концовка':''),Object.entries(parts).filter(([,v])=>v).map(([k,v])=>line(k,lp(v))).join(''),true)}`)
+ ${details('+'+lp(value)+(first?' · новая судьба · '+endings[ending][0]:''),Object.entries(parts).filter(([,v])=>v).map(([k,v])=>line(k,lp(v))).join(''),true)}`)
 }
 export function summary(s){
  const rows=ledger(s.legacy).rows,i=rows.findIndex(v=>v.r.id===identity(s))
@@ -115,8 +135,16 @@ export function summary(s){
 function legacy(s,key,branch){
  const p=s.legacy,l=ledger(p),t=p.tree
  const hero=`<article class="legend"><small>LEGACY · ${l.rows.length} ЖИЗНЕЙ</small><h2>${lp(l.free)}</h2><p>Получено ${lp(l.total)} · Вложено ${lp(spent(t))}</p>${grid(['legacy','archive','awards'].map(jump).join(''))}</article>`
- if(key==='archive')return hero+(l.rows.map(record).reverse().join('')||'<p>Первая запись появится после завершения жизни.</p>')
- if(key==='awards')return hero+card('Достижения · '+l.won.size+'/'+badges.length,badges.map(([name,v,desc],i)=>line((l.won.has(i)?'✓ ':pendingBadge(s,i)?'Выполнено · LP в финале · ':'')+name+'<small>'+desc+'</small>',v+' LP')).join(''))+card('Концовки · '+l.seen.size+'/'+endings.length,endings.map(([n,v],i)=>line(l.seen.has(i)?n:'???',l.seen.has(i)?v+' LP':'—')).join(''))+card('Открытия',p.keys.map(k=>/^T\d+$/.test(k)?talent[+k.slice(1)]?.[0]||k:bosses.find(b=>b.id===k)?.name||goals[k]?.[0]||(k==='canto'?'Схема Canto':k)).join(' · ')||'Пока нет')
+ if(key==='archive'){
+  const found=new Set(l.rows.flatMap(row=>chaptersFor(row.r)))
+  const total=endings.length+Object.keys(specials).length
+  const collection=card('Эпилоги · '+(l.seen.size+found.size)+' / '+total,
+   '<small>Судьба определяет награду за концовку. Особые истории сохраняются вместе с ней.</small>'+
+   details('Судьбы · '+l.seen.size+' / '+endings.length,endings.map(([name],i)=>line(l.seen.has(i)?name:'???',l.seen.has(i)?'✓':'—')).join(''))+
+   details('Особые истории · '+found.size+' / '+Object.keys(specials).length,Object.entries(specials).map(([k,[name]])=>line(found.has(k)?name:'???',found.has(k)?'✓':'—')).join('')))
+  return hero+collection+(l.rows.map(record).reverse().join('')||'<p>Первая запись появится после завершения жизни.</p>')
+ }
+ if(key==='awards')return hero+card('Достижения · '+l.won.size+'/'+badges.length,badges.map(([name,v,desc],i)=>line((l.won.has(i)?'✓ ':pendingBadge(s,i)?'Выполнено · LP в финале · ':'')+name+'<small>'+desc+'</small>',v+' LP')).join(''))+card('Судьбы · '+l.seen.size+'/'+endings.length,endings.map(([n,v],i)=>line(l.seen.has(i)?n:'???',l.seen.has(i)?v+' LP':'—')).join(''))+card('Открытия',p.keys.map(k=>/^T\d+$/.test(k)?talent[+k.slice(1)]?.[0]||k:bosses.find(b=>b.id===k)?.name||goals[k]?.[0]||(k==='canto'?'Схема Canto':k)).join(' · ')||'Пока нет')
  const n=t.cap||0,price=nodes.cap.cost[n]
  const capacity=card(nodes.cap.name+' · '+n+'/'+nodes.cap.cost.length,
   '<p>Сейчас +'+metrics(s).legacyCap+' · В следующей жизни +'+5*n+'</p>'+
@@ -142,7 +170,7 @@ const labels={
 function statistics(s){
  const {tiers,counters}=s.run
  const rows=line('Успешные заказы',s.totals.wins)+line('По тирам I–VI',tiers.join(' / '))
- const totals=Object.entries(labels).filter(([k])=>Object.hasOwn(counters,k))
+ const totals=line('Капитал с имуществом',cash(wealth(s)))+Object.entries(labels).filter(([k])=>Object.hasOwn(counters,k))
   .map(([k,label])=>line(label,k==='passive'?cash(counters[k]):counters[k])).join('')
  const weapons=equipment.filter(([id])=>counters['use'+id]>0)
   .map(([id,name])=>line('Ходы с оружием · '+name,counters['use'+id])).join('')
@@ -155,29 +183,29 @@ export function page(s,key,branch){
  if(key==='auto')body=routines(s)
  if(key==='gear')body=arsenal(s)
  if(key==='goal'){
-  body=card('Цель жизни',r.active?goalCard(s,r.active)+(complete(s)?'<p class="green">Условия выполнены</p>':!allowed(s,r.active)?'<p class="red">Нарушено условие на всю жизнь</p>':''):'<p>'+(r.asked===18?'Жизнь без амбиции':r.asked?'Второй выбор в 18 лет':'Первый выбор в 13 лет')+'</p>')+grid(jump('ops')+jump('people')+jump('legacy')+jump('archive'))+
+  body=card('Цель жизни','<small>Требования амбиций учитывают базовые атрибуты. В операциях учитываются и бонусы.</small>'+(r.active?goalCard(s,r.active)+(complete(s)?'<p class="green">Условия выполнены</p>':!allowed(s,r.active)?'<p class="red">Нарушено условие на всю жизнь</p>':''):'<p>'+(r.asked===18?'Жизнь без амбиции':r.asked?'Второй выбор в 18 лет':'Первый выбор в 13 лет')+'</p>'))+grid(jump('ops')+jump('people')+jump('legacy')+jump('archive'))+
   card('Статистика',statistics(s))
  }
  if(key==='ops'){
   const ops=operations(s)
   body=card('Контур · NET '+r.net+'/6',`<p>Заражение ${r.corrupt}% · ${deck(s)?'Кибердек подключён':'Для развития NET нужен кибердек'}</p>${deck(s)?'':button('decks','Кибердеки · от 600 €$')}<small>NET с 16 лет · остальные операции с 18 · 1 AP. При неудаче стресс растёт. Задания наставников в «Историях» ускоряют прокачку. Для нового этапа повтори попытку.</small>`)+
   card('Break the Cycle',did(s,'cycleDone')?fate.find((v,i)=>did(s,'cycleEnd'+i)):r.story[0]?.bond<0?'Контакт потерян':r.story[0]?cycle[r.counters.cycle||0]:jump('people')+'<small>Познакомься с Дэвидом при Cred 15</small>')+
-  card('Операции',ops.sort((a,b)=>Number(b.ready)-Number(a.ready)).map(o=>action('op:'+o.id,o.label+' · '+pct(o.p),[o.need,o.i>=0?attributes[o.i]+' / '+o.d:'',o.cost?cash(o.cost):''].filter(Boolean).join(' · '),!o.ready)).join('')||'Все выполнены')+
-  card('Финальные контракты',finales.map((name,i)=>button('confirm:final:'+i,name,did(s,'final'+(i+1))?'Завершено':['Коды штаба · Cred 70','Canto · NET 5','Архив · Cred 60','Cred 90 или коды штаба'][i],!canFinal(s,i))).join(''))+
+  card('Операции',ops.sort((a,b)=>Number(b.ready)-Number(a.ready)).map(o=>action('op:'+o.id,o.label+' · '+pct(o.p),[o.need,o.i>=0?attributes[o.i]+' '+attr(s)[o.i]+' / '+o.d:'',o.cost?cash(o.cost):''].filter(Boolean).join(' · '),!o.ready)).join('')||'Все выполнены')+
+  card('Финальные контракты',finales.map((name,i)=>button('confirm:final:'+i,name,did(s,'final'+(i+1))?'Завершено':['Коды штаба · Cred 70','Canto · NET 5','Архив · Cred 60',r.wins.includes('B13')?'Уже побеждён в этой жизни':'Cred 50 или коды штаба'][i],!canFinal(s,i))).join(''))+
   details('Саботаж · 1 AP',grid(factions.map((v,i)=>action('enemy:'+i,v+' · '+s.city.rep[i],'−30 репутации · +25 HEAT',!s.ap||s.age<36)).join('')))
  }
  if(key==='arena'){
-  body=card('Легендарные противники','<p>С 18 лет · 1 AP. Оружие и импланты выдаются на текущую жизнь. LP поступят после финала.</p>'+grid(jump('gear')+jump('ops')))+bosses.map((g,i)=>card('<span id="boss-'+i+'">'+g.name+'</span>','<small>'+enemies[i]+'</small><p class="gold">'+g.lp+' LP · '+rewardName(i)+'</p>'+(i!==13&&r.slots.gadget==='EQ08'?'<p>Слабость · '+(g.stats[2]>g.stats[3]?'цифровая':'физическая')+'</p>':'')+(r.wins.includes(g.id)?'<p class="green">Побеждён</p>':button('confirm:boss:'+i,'Вступить в бой',warn(s,i),!gate(s,i))))).join('')
+  body=card('Легендарные противники','<p>С 18 лет · 1 AP. Оружие и импланты выдаются на текущую жизнь. LP поступят после финала.</p>'+grid(jump('gear')+jump('ops')))+bosses.map((g,i)=>card('<span id="boss-'+i+'">'+g.name+'</span>','<small>'+enemies[i]+(i===6?' · TECH 15 или сканер снимает штраф точности':i===14?' · повторная победа 120 LP':i===13?' · Q05 снижает защиту на 65 на 4 действия':'')+'</small><p class="gold">'+bossLP(s,i)+' LP · '+rewardName(i)+'</p>'+(i!==13&&r.slots.gadget==='EQ08'?'<p>Слабость · '+(g.stats[2]>g.stats[3]?'цифровая':'физическая')+'</p>':'')+(r.wins.includes(g.id)?'<p class="green">Побеждён</p>':button('confirm:boss:'+i,'Вступить в бой',warn(s,i),!gate(s,i))))).join('')
  }
  if(key==='people'){
   const feed=headlines(s),friend=sponsor(s)
   const events=feed.length?card('Городская хроника','<p class="gold">'+feed[0]+'</p>'+(feed.length>1?details('Архив · '+(feed.length-1),feed.slice(1).map(x=>'<p>'+x+'</p>').join('')):'')):''
   const projects=card('Районные проекты',details('Вложиться в город','<p>С 18 лет · нужен союзник с доверием 60. Эффект до конца жизни.</p>'+(friend>=0?'<p>Партнёр · '+actors[friend][0]+'</p>':'')+builds.map(([title,price,hint],j)=>built(s,j)?'<p class="green">✓ '+title+' · '+hint+'</p>':button('confirm:fund:'+j,title+' · '+cash(price),hint,friend<0||s.age<36||s.cash<price)).join('')))
-  body=events+projects+card('Контакты','<small>С 16 лет · 1 AP. Одна встреча за ход. Разверни имя, чтобы увидеть условия. Доверие 50 открывает личное задание и тренировку, от 75 контакт считается близким другом.</small>')+actors.map(([name,req,desc],i)=>{
+  body=events+projects+card('Контакты','<small>С 16 лет · 1 AP. Одна встреча за ход. Разверни имя, чтобы увидеть условия. Атрибут рядом с именем получает XP на тренировке. Доверие 50 открывает личное задание и тренировку, от 75 контакт считается близким другом.</small>')+actors.map(([name,req,desc],i)=>{
    const p=r.story[i],ok=!!p||meet(s,i),disabled=!ok||s.age<32||!s.ap||p?.at===s.age
    const l=lesson(s,i)
    const mission=p?.bond>=50&&!p.dead?action('lesson:'+i,l.name+' · '+pct(odds(s,l.j,l.difficulty)),attributes[l.j]+' XP · 2 AP · '+cash(l.cost)+' · с 18 лет'+(l.rep!==undefined?' · '+factions[l.rep]+' +'+repGain(s,l.rep,8):''),!l.ready):''
-   return {ready:ok,name,html:details(name+' · '+(p?.dead?'Погиб':p?socialRecord(p,i):ok?'Доступно':req),(!p?.dead&&citizen(p)?'<p class="gold">'+citizen(p)+'</p>':'')+mission+'<p>'+desc+'</p>'+(p?.dead||p?.bond< -50?'Связь потеряна':p?.bond<0?action('contact:'+i,'Примирение · 500 €$','До +15 доверия · исход истории сохранится',disabled||s.cash<500):p?.bond===100?'Абсолютное доверие':action('contact:'+i,p?'Встретиться':'Познакомиться',p?.at===s.age?'Уже встречались':req,disabled)+(p&&!(i===0&&r.active==='SK01'&&!did(s,'cycleDone'))?button('confirm:contact:'+i+':sell','Предать · +3 000 €$','Связь будет потеряна · HEAT +20',disabled):'')))}
+   return {ready:ok,name,html:details(name+' · '+attributes[l.j]+' · '+(p?.dead?'Погиб':p?socialRecord(p,i):ok?'Доступно':req),(!p?.dead&&citizen(p)?'<p class="gold">'+citizen(p)+'</p>':'')+mission+'<p>'+desc+'</p>'+(p?.dead||p?.bond< -50?'Связь потеряна':p?.bond<0?action('contact:'+i,'Примирение · 500 €$','До +15 доверия · исход истории сохранится',disabled||s.cash<500):p?.bond===100?'Абсолютное доверие':action('contact:'+i,p?'Встретиться':'Познакомиться',p?.at===s.age?'Уже встречались':req,disabled)+(p&&!(i===0&&r.active==='SK01'&&!did(s,'cycleDone'))?button('confirm:contact:'+i+':sell','Предать · +3 000 €$','Связь будет потеряна · HEAT +20',disabled):'')))}
   }).sort((a,b)=>Number(b.ready)-Number(a.ready)).map(v=>v.html).join('')
  }
  if(['legacy','archive','awards'].includes(key))body=legacy(s,key,branch)
@@ -189,7 +217,9 @@ export function confirmation(s,id){
  let msg='Действие необратимо.'
  if(key==='boss'||key==='final'){
   const boss=key==='boss'||i===3
-  msg=(key==='boss'?bosses[i].name:finales[i])+' · 1 AP. '+(boss?warn(s,key==='boss'?i:12):'Успех '+odds(s,[1,3,4][i],18)+'%. При провале риск смерти '+(rescue(s)||risk(s,55+i*10)+'%'))+' . После победы можно продолжать.'
+  msg=(key==='boss'?bosses[i].name:finales[i])+' · 1 AP. '+(boss?warn(s,key==='boss'?i:12):'Успех '+odds(s,[1,3,4][i],18)+'%. При провале риск смерти '+(rescue(s)||risk(s,55+i*10)+'%'))+'. После победы можно продолжать.'
+  if(!boss)msg+=' Риск смерти за попытку до помощи друзей · '+(rescue(s)?0:Number(((100-odds(s,[1,3,4][i],18))*risk(s,55+i*10)/100).toFixed(2)))+'%.'+(rescue(s)?' Провал израсходует защиту.':'')
+  if(key==='boss'&&i===12)msg+=' Победа здесь закроет финальный контракт со Смэшером до следующей жизни. Для статуса легенды заходи через «Операции».'
  }
  if(['legend','retire','escape'].includes(key))msg='Жизнь завершится. '+endPreview(s,id)
  if(key==='fund')msg=builds[i][0]+' · списать '+cash(builds[i][1])+'? '+builds[i][2]+'. Вклад не возвращается.'

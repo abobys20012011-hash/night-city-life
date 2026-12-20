@@ -1,3 +1,4 @@
+import {freeTherapy,budget} from './engine.js'
 import {combos} from './catalog.js'
 import {decks,currentDeck,stressCost,clinicCred,clinicDiscount,price,sets,set,cy,rescue} from './rules.js'
 import {chanceTone} from './chance.js'
@@ -45,7 +46,7 @@ export function cyber(s){
  <p>Нагрузка хрома −${m.load}. Временные потери −${c.loss}. При стрессе от 60 заказ с имплантами добавляет потерю 3–5 очков.</p>
  <p>База от 10 до 35 выпадает один раз на жизнь. Каждый уровень TECH даёт +5 до множителей. Специализация Техника и стабилизатор могут увеличить его. Человечность — 100 + 2 × COOL. В Legacy можно купить до +30 вместимости на будущие жизни.</p>
  ${c.locked?'<p>Обход защиты необратим. Стадия закреплена. Риск гибели при приступе — 5%.</p>':'<p>Отдых убирает до 6 временных потерь, терапия — до 25. Снятие уменьшает нагрузку.</p>'}
- ${c.loss&&!c.locked?(s.ap&&s.cash>=300?control('therapy','Терапия · 300 €$ · 1 AP','prepare'):'<small>Для терапии нужно 300 €$ и 1 AP.</small>'):''}
+ ${c.loss&&!c.locked?((s.ap||freeTherapy(s))&&s.cash>=300?control('therapy','Терапия · 300 €$ · '+(freeTherapy(s)?'0 AP':'1 AP'),'prepare'):'<small>Для терапии нужно 300 €$ и 1 AP.</small>'):''}
  </details></div>`
  const menu='<div class="filters">'+Object.entries({body:'Тело',decks:'Деки',list:'Слоты',stash:'Склад',shop:'Рипперы'}).map(([k,v])=>control('mode:'+k,v,k===mode?'chosen':'')).join('')+'</div>'
  let view=''
@@ -73,7 +74,10 @@ export function cyberClick(key,s,{popup,render,commit,dispatch,modal}){
   const label=buy?'Купить · '+cash(g.price):remove?'Снять · 1 AP':(old?'Заменить':'Установить')+' · 1 AP'
   return popup(g.name,`<small>${zones[g.z]} · ${grades[g.grade]}</small><p>${docs[g.d]} · ${cash(g.price)}${buy?discountNote(s,g.d,g.id):''}</p>
   <b class="green">${spec(g)}</b>
-  ${id==='CY35'?'<p>Отменяет один смертельный исход, кроме старости. Перезарядка '+(s.chrome.cooldown||6)+' ходов. '+(s.chrome.cooldown?'Восстанавливается.':'Готово.')+'</p>':''}
+  ${buy&&s.cash>=g.price?'<p>После покупки и счетов за ход · '+cash(budget(s).after-g.price)+(budget(s).after<g.price?' · не хватит на счета':'')+'</p>':''}
+  ${!remove&&s.run.active==='GE02'?'<p class="risk">Первая установка нарушит условие жизни без хрома. Снятие не вернёт амбицию.</p>':''}
+  ${!remove&&next.limit>m.limit&&s.run.active==='SK03'?'<p>Цель 90% вместимости поднимется до '+Math.ceil(.9*next.limit)+'.</p>':''}
+  ${id==='CY35'?'<p>Пропускает проверку смерти до броска, кроме старости. Перезарядка '+(s.chrome.cooldown||6)+' ходов. '+(s.chrome.cooldown?'Восстанавливается.':'Готово.')+'</p>':''}
   ${old&&!remove?'<p>Вместо '+gear[old].name+'<br>'+spec(gear[old])+'</p>':''}
   <div class="forecast"><small>${remove?'После снятия':'После установки'}</small>
   Вместимость ${m.used} → ${next.used} / ${next.limit}<br>Humanity ${m.human} → ${next.human} / ${next.max}

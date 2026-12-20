@@ -1,3 +1,5 @@
+import {play,soundPanel} from './audio.js'
+import {traitBonus,trait,earnedTraits,property as ownsEstate} from './perks2.js'
 import {armoryClick,resetArmory} from './armory.js'
 import {specialPanel,advances} from './specialties.js'
 import {character,challenge,jobs2,alertCity} from './night.js'
@@ -8,7 +10,7 @@ import {dispatch,blocked} from './campaign.js'
 import {birthStats,weights,count,merge,ledger as legendLedger} from './legacy.js'
 import {stressCost as appliedStress} from './rules.js'
 import {talent} from './catalog.js'
-import {actionsPerTurn} from './engine.js'
+import {actionsPerTurn,banking,partialRate,yieldPerAP} from './engine.js'
 import {previousGear} from './chrome.js'
 import {stressCost,maxLevel,rescue} from './rules.js'
 import {contracts} from './gigs.js'
@@ -86,15 +88,30 @@ function pathCard(k){
  ${weights(s?.legacy.tree).map((w,i)=>`<span class="row odds"><span>${t[k][i+2]}</span><em>${w.toLocaleString('ru-RU')}%</em></span>`).join('')}</button>`
 }
 let stopScan
+function hiddenChoice(){
+ const keys=s?.legacy.keys.filter(k=>/^T[0-9]+$/.test(k)).map(k=>Number(k.slice(1))).filter(i=>talent[i])||[]
+ if(!keys.length)return ''
+ return '<label>Приоритет скрытого таланта<select id="preferred"><option value="0">Равные шансы</option>'+keys.map(i=>'<option value="'+i+'">'+talent[i][0]+'</option>').join('')+'</select></label><small id="rollInfo"></small>'
+}
+function showChance(){
+ const pick=$('#preferred')
+ if(!pick)return
+ pick.disabled=$('#trial')?.value==='6'
+ const n=pick.options.length-1,chosen=Number(pick.value)>0
+ $('#rollInfo').textContent=pick.disabled?'В этом испытании скрытые таланты отключены.':'На первом броске скрытая группа — 0,5%. '+(chosen?'Выбранный талант имеет двойной вес. Его шанс — ':'Шанс каждого — ')+(chosen?1/(n+1):.5/n).toLocaleString('ru-RU',{maximumFractionDigits:4})+'%. Суммарный бонус AP от талантов и Overdrive ограничен +3.'
+}
 function choose(){
  stopScan?.()
  main.innerHTML=`<section class="intro"><div class="step">Новая жизнь · Выбор пути</div>
  <p class="hint"><span id="starting">Случайное происхождение · талантов при рождении ${count(s?.legacy.tree)}</span></p>
  <div class="paths">${Object.keys(paths).map(pathCard).join('')}</div>
- <form>${challenge(s)}<label>Имя персонажа<input maxlength="18" placeholder="Введите имя" value="Алекс" autocomplete="off"></label><div class="dock"><button class="primary" type="submit">Начать как ${paths[path].name}</button></div></form>
+ <form>${challenge(s)}${hiddenChoice()}<label>Имя персонажа<input maxlength="18" placeholder="Введите имя" value="Алекс" autocomplete="off"></label><div class="dock"><button class="primary" type="submit">Начать как ${paths[path].name}</button></div></form>
  ${s?btn('cancel','Вернуться к персонажу'):''}</section>`
  emphasize(main)
+ if($('#preferred'))$('#preferred').onchange=showChance
+ showChance()
  if($('#trial'))$('#trial').onchange=()=>{
+  showChance()
   const tree=$('#trial').value==='6'?{}:s.legacy.tree
   $('#starting').textContent='Случайное происхождение · талантов при рождении '+count(tree)
   document.querySelectorAll('.path').forEach(el=>el.querySelectorAll('.odds em').forEach((v,i)=>v.textContent=weights(tree)[i].toLocaleString('ru-RU')+'%'))
@@ -102,7 +119,7 @@ function choose(){
  $('form').onsubmit=e=>{
   e.preventDefault();if(busy)return
   let next
-  try{const mode=Number($('#trial')?.value||0);next=create(path,$('form input').value.trim(),crypto.getRandomValues(new Uint32Array(1))[0],s?.legacy,...(mode===6?[{},false,[]]:[]));if(mode)next.run.counters.trial=mode;if(s)next.run.routines=slots(s)}
+  try{const mode=Number($('#trial')?.value||0);next=create(path,$('form input').value.trim(),crypto.getRandomValues(new Uint32Array(1))[0],s?.legacy,...(mode===6?[{},false,[]]:[undefined,false,undefined,Number($('#preferred')?.value||0)]));if(mode)next.run.counters.trial=mode;if(s)next.run.routines=slots(s)}
   catch{return popup('Проверь имя','От 1 до 18 символов. Подойдут буквы, цифры, пробел, точка, дефис и подчёркивание.')}
   commit(next,!!s,true)
  }
@@ -130,30 +147,38 @@ function stats(){
  return `<div class="stat"><div class="row"><b>${k} · ${t.stats[i]}</b><em>${n} + ${b-mod(s,i)} + ${mod(s,i)} = ${n+b}</em></div><progress max="${need(n)}" value="${cap?need(n):s.xp[i]}"></progress><small>${cap?'MAX':s.xp[i]+' / '+need(n)+' XP'}</small></div>`
  }).join('')+'</article>'
 }
+const tagNames={nomad:'Кочевники',badlands:'Пустоши',smuggling:'Контрабанда',research:'Исследования',stealth:'Тайные операции',corporate:'Корпорации',anti:'Против корпораций',fabrication:'Инженерия'}
+let gigTag=''
 let kind=-1,tier=0,available=false
 const reason=g=>({hurt:'Нужно лечение',age:'С '+g.age+' лет',cred:'Нужно '+g.cred+' Cred',ap:'Мало AP',done:'Выполнено',used:'В следующем ходу'})[g.reason]
 const payout=g=>money(g.min).slice(0,-3)+'–'+money(g.max)
 function board(){
  const all=Object.keys(gigs).map(id=>offer(s,id))
- const shown=all.filter(g=>(kind<0||g.kind===kind||kind===4&&g.i===2)&&(!tier||tier===g.tier)&&(!available||!g.reason))
+ const shown=all.filter(g=>(!gigTag||g.tags.includes(gigTag))&&(kind<0||g.kind===kind||kind===4&&g.i===2)&&(!tier||tier===g.tier)&&(!available||!g.reason))
  const chip=(id,title,on)=>'<button data-do="'+id+'" aria-pressed="'+on+'">'+title+'</button>'
  return jobs2(s)+`<div class="row"><h2>Заказы</h2><small>Доступно ${all.filter(g=>!g.reason).length} из ${all.length}</small></div>
  <p>${years(s)<16?'Первые заказы откроются в 16 лет. Пока можно изучить условия.':'За успех получаешь деньги и Street Cred. За попытку — опыт.'}</p>
  <div class="filters">${['Все',...kinds,'XP TECH'].map((k,i)=>chip('kind'+i,k,kind===i-1)).join('')}</div>
  <div class="filters">${['Тир','I','II','III','IV','V','VI'].map((k,i)=>chip('tier'+i,k,tier===i)).join('')}${chip('available','Доступные',available)}</div>
+ <details class="gigTags" ${gigTag?'open':''}><summary>Метки амбиций · ${tagNames[gigTag]||'все'}</summary><div class="filters">${chip('tag:','Все',!gigTag)+Object.entries(tagNames).map(([k,v])=>chip('tag:'+k,v,gigTag===k)).join('')}</div></details>
+ ${shown.length&&!shown.some(g=>!g.reason&&g.chance>=60)?fallbackGig(all):''}
  <div class="jobs">${shown.map(g=>`<button class="job" data-do="open-${g.id}">
- <small class="row"><span>${['','I','II','III','IV','V','VI'][g.tier]} / ${kinds[g.kind]}</span><span>${g.ap} AP</span></small>
- <span class="jobcore"><span><strong>${stories[g.id][0]}</strong><small>${attributes[g.i]} + ${attributes[g.j]} · XP → ${attributes[g.i]}</small></span>
+ <small class="row"><span>${['','I','II','III','IV','V','VI'][g.tier]} / ${kinds[g.kind]}</span><span>${g.ap} AP${g.reserved?" + резерв "+g.reserved:""}</span></small>
+ <span class="jobcore"><span><strong>${stories[g.id][0]}</strong>${g.once?"<small>Разовый · до первого успеха</small>":""}<small>${attributes[g.i]} + ${attributes[g.j]} · XP → ${attributes[g.i]}</small></span>
  <span class="winbox ${chanceTone(g.chance)}"><span class="pct">${g.chance}%</span><span>УСПЕХ</span></span></span>
  ${g.rental?'<small>Аренда деки · 15% уже вычтены</small>':''}
  ${g.danger?`<span class="dangerline">Риск смерти <span>${Number(g.deathRisk.toFixed(3))}%</span></span>`:''}
  <span class="row"><b class="gold">${payout(g)}</b><small class="${g.reason?'':'green'}">${reason(g)||'Открыть ›'}</small></span></button>`).join('')||'<p>Нет подходящих заказов. Измени фильтры или вернись позже.</p>'}</div>`
 }
 const wounds=['Здоров','Лёгкая травма','Серьёзная травма','Критическая травма']
-const riskText=g=>g.danger?`<div class="risk"><b>Риск смерти за попытку · ${Number(g.deathRisk.toFixed(3))}%</b><small>Провал до −${g.wound} HP. Катастрофа до −${g.severe} HP и одна проверка смерти с риском ${g.conditional}%. ${protectedByHeart(s)?rescue(s)+' готов. ':''}При выживании возможна постоянная травма.</small></div>`:'<p>Без риска травмы и смерти.</p>'
+const riskText=g=>g.danger?`${rescue(s)?'<p>'+rescue(s)+' пропустит проверку смерти и потратит защиту при катастрофе.</p>':''}<div class="risk"><b>Риск смерти за попытку · ${Number(g.deathRisk.toFixed(3))}%</b><small>Провал до −${g.wound} HP. Катастрофа до −${g.severe} HP и одна проверка смерти с риском ${g.conditional}%. ${protectedByHeart(s)?rescue(s)+' готов. ':''}При выживании возможна постоянная травма.</small></div>`:'<p>Без риска травмы и смерти.</p>'
+function fallbackGig(all){
+ const best=all.filter(g=>!g.reason&&g.chance>=60).sort((a,b)=>Number(b.kind===kind)-Number(a.kind===kind)||b.chance-a.chance)[0]
+ return best?btn('open-'+best.id,'Другой доступный заказ · '+stories[best.id][0]+' · '+best.chance+'%','prepare'):''
+}
 function runJob(id,prep){
  const g=offer(s,id,prep)
- if(g.danger)return popup('Опасный заказ',`<p>${stories[id][0]} · ${g.ap} AP</p>${riskText(g)}${btn((prep?'riskprep-':'risk-')+id,'Принять риск','primary')}${btn('close','Отказаться')}`)
+ if(g.danger)return popup('Опасный заказ',`<p>${stories[id][0]} · ${g.ap} AP${g.reserved?' + резерв '+g.reserved:''}</p>${riskText(g)}${btn((prep?'riskprep-':'risk-')+id,'Принять риск','primary')}${btn('close','Отказаться')}`)
  return commit(dispatch(s,{type:'gig',id,prep}))
 }
 function health(){
@@ -162,7 +187,7 @@ function health(){
  <progress max="${ceiling(s)}" value="${s.hp}"></progress>
  <small>Шанс успеха −${[0,3,8,15][injury(s)]} п.п. из-за травмы${s.stress>=80?' и −'+(5-2*(s.perks.focus||0))+' п.п. из-за стресса':''}.</small>
  ${s.scar?'<p>Постоянная травма · максимум HP снижен до 90.</p>':''}
- ${fee?`<p>Отдых вернёт ${heal(s,15)} HP за 1 AP. В конце хода восстановится ${heal(s,5+5*s.ap)} HP, если оставить текущие AP.</p>
+ ${fee?`<p>Отдых вернёт ${heal(s,15)} HP за 1 AP. В конце хода восстановится ${heal(s,5+5*(s.ap-banking(s))+5*ownsEstate(s,4))} HP, если оставить текущие AP.</p>
  ${s.cash>=fee&&s.ap?btn('clinic','Клиника · 1 AP · '+money(fee),'prepare'):'<small>Клиника требует 1 AP и '+money(fee)+'.</small>'}`:''}</article>`
 }
 const outcomes=['Идеально','Успех','Частично','Провал','Катастрофа']
@@ -171,20 +196,24 @@ function brief(id,prep=false){
  const boosted=offer(s,id,true)
  const stat=(i,n)=>attributes[i]+' '+effective(s,i)+' / '+n
  popup(stories[id][0],`<div class="chanceTop"><div class="${chanceTone(g.chance)}"><small>Полный успех</small><span class="pct">${g.chance}%</span></div><div class="fatal"><small>Риск смерти</small>${g.danger?Number(g.deathRisk.toFixed(3)):0}%</div></div>
+ <div class="forecast"><b>В среднем за AP</b><small>${[false,true].map(on=>{const x=on?boosted:offer(s,id);return (on?'С подготовкой':'Обычно')+' · '+money(yieldPerAP(x,on))+' · '+x.chance+'% успеха · риск '+Number(x.deathRisk.toFixed(3))+'%'+(x.reason==='ap'?' · мало AP':'')}).join('<br>')}</small></div>
+ ${traitBonus(s,g.kind,prep)?'<small class="green">Черты · +'+traitBonus(s,g.kind,prep)+' п.п. до ограничения шанса</small>':''}
+ ${g.reserved?'<p class="green">Из резерва будет списано '+g.reserved+' AP.</p>':''}
+ ${g.tier>=3&&g.chance<45?'<small>Частичный успех · '+Number((100*partialRate(g.tier,g.chance)).toFixed(1))+'% ставки. При шансе от 45% платят 55%.</small>':''}
  ${g.outfit?'<p class="cyan">Экипировка · +'+g.outfit+' п.п. к шансу · уже учтено</p>':''}
  ${g.spec?'<p class="cyan">Специализация · +3 п.п. к шансу'+(g.silent?' · −1 AP':g.cut?' · +'+g.cut+'% к выплате':'')+' · уже учтено</p>':''}
  ${g.rental?'<p class="gold">Аренда деки · 15% из выплаты уже вычтены. При провале плата нулевая. Установи свою деку, чтобы получать полную сумму.</p>':''}
  ${g.tier>=3?'<p class="gold">+15% за идеальный исход'+(g.kind===2?' или полный успех с подготовкой':'')+' · один бонус сверх ставки</p>':''}
  ${g.danger&&g.tier>=3?'<p class="gold">За риск +17% · уже в выплатах</p>':''}
- <small>Идеально или успех · +${g.credGain} Cred</small><p>${stories[id][1]} · ${g.tags.map(t=>t==='fabrication'?'Инженерия':t).join(" / ")}</p><small>Тир ${['','I','II','III','IV','V','VI'][g.tier]} · ${kinds[g.kind]} · с ${g.age} лет · ${g.cred} Cred</small>
+ <small>Идеально или успех · +${g.credGain} Cred</small><p>${stories[id][1]} · ${g.tags.map(t=>tagNames[t]||t).join(" / ")}</p><small>Тир ${['','I','II','III','IV','V','VI'][g.tier]} · ${kinds[g.kind]} · с ${g.age} лет · ${g.cred} Cred</small>
  ${s.city.partner>=0?'<p>Напарник · '+names[s.city.partner]+'. Доля 15% уже вычтена из наград. При катастрофе возможна травма.'+(g.danger?' При катастрофе риск гибели напарника 5%.':'')+(s.city.contacts[s.city.partner].bond[3]<20?' При низкой верности риск предательства 15%.':'')+'</p>':''}
  <p>Твои параметры / ориентир<br>${stat(g.i,g.req[0])} · ${stat(g.j,g.req[1])}</p>
- ${!g.reason&&!boosted.reason?btn((prep?'open-':'prep-')+id,prep?'✓ Подготовка · отменить':'Подготовка · '+(boosted.ap-gigs[id].ap)+' AP · до '+boosted.chance+'%','prepare '+chanceTone(boosted.chance)):!g.reason?'<small>Для подготовки нужен ещё 1 AP.</small>':''}
- ${g.results.map((r,k)=>`<div class="line result r${k}"><span class="pct">${r.pct}%</span><div><div class="row"><b>${outcomes[k]}</b><span>${r.max?payout(r):'0 €$'}</span></div><small>+${r.xp} XP ${attributes[g.i]} · стресс +${r.stress}</small></div></div>`).join('')}
+ ${!g.reason&&!boosted.reason?btn((prep?'open-':'prep-')+id,prep?'✓ Подготовка · отменить':'Подготовка · '+(boosted.ap+boosted.reserved-offer(s,id).ap-offer(s,id).reserved)+' AP · до '+boosted.chance+'%','prepare '+chanceTone(boosted.chance)):!g.reason?'<small>Для подготовки нужен ещё 1 AP.</small>':''}
+ ${g.results.map((r,k)=>`<div class="line result r${k}"><span class="pct">${r.pct}%</span><div><div class="row"><b>${outcomes[k]}</b><span>${r.max?payout(r):'0 €$'}</span></div><small>+${r.xp} XP ${attributes[g.i]} · стресс +${r.stress}${metrics(s).load&&s.stress+r.stress>=60?' · −'+(2+Math.ceil(g.tier/2))+' HUM':''}</small></div></div>`).join('')}
  ${metrics(s).load?'<small>Если стресс достигнет 60, потеряешь '+(2+Math.ceil(g.tier/2))+' HUM.</small>':''}
  ${riskText(g)}
  <small>Одна попытка за ход. ${g.once?'После полного успеха заказ закроется.':'Можно повторять.'}</small>
- ${g.reason?'<p class="gold">'+reason(g)+'</p>':btn((prep?'ready-':'run-')+id,'Выполнить · '+g.ap+' AP','primary')}`)
+ ${g.reason?'<p class="gold">'+reason(g)+'</p>':btn((prep?'ready-':'run-')+id,'Выполнить · '+g.ap+' AP'+(g.reserved?' + резерв '+g.reserved:''),'primary')}`)
 }
 const title=e=>e.id==='oldChrome'?previousGear[e.retired].name:e.id==='retire'?'Уход на покой':e.id==='extra'?e.label:e.id==='city'?e.label:e.item?gear[e.item].name+' · '+(e.failed?'Сбой установки':({buy:'На складе',remove:'Снят',install:'Установлен'})[e.id]):e.gig?stories[e.gig][0]+' · '+(outcomes[e.outcome]||(e.won?'Успех':'Провал'))+(e.prepared?' · подготовка':''):t[e.id]
 function levelNotice(e){
@@ -242,10 +271,11 @@ function life(){
  const b=budget(s)
  const stage=years(s)<13?'Детство':years(s)<18?'Юность':years(s)<56?'Зрелость':'Старший возраст'
  const turn=`<article class="turn"><div class="row"><h3>${stage} · ${age(s.age)}</h3><small>Ход ${s.age-15}</small></div>
- <p>${s.ap?'Остаток AP идёт на отдых. Стресс −'+b.rest+'.':'AP закончились. Заверши ход для восстановления.'}</p>
+ <p>${s.ap?'На отдых · '+(s.ap-banking(s))+' AP. Стресс −'+b.rest+'.':'AP закончились. Заверши ход для восстановления.'}</p>
  ${ageRisk(s)?'<small class="gold hazard">Возрастной риск за ход · '+ageRisk(s)+'%</small>':''}
  ${warning()}<button class="budget" data-do="budget"><span>Бюджет за ход ›</span><strong class="${b.net<0?'red':'green'}">${delta(b.net)}</strong></button>
  ${b.gap?'<small class="shortage">Не хватает '+money(b.gap)+' · стресс +'+b.penalty+'</small>':''}
+ ${s.age>=141?'<small class="gold">Резерв V–VI · '+(s.run.counters.reserve||0)+'/2 AP. Остаток хода сначала пополняет резерв, затем идёт на отдых. 2 AP хватит на подготовку при 3 AP за ход.</small>':''}
  ${blocks(s.ap,actionsPerTurn(s))}${btn('turn','Завершить ход · +6 мес.','primary')}</article>`
  return `<div class="columns life"><aside>${turn}${repeatShift(s)}${fast(s)}${s.run.migration.length?'<details><summary>Перенос имплантов</summary>'+s.run.migration.join('<br>')+'</details>':''}${alertCity(s)}${bulletin(s)}${injury(s)||s.scar||s.stress>=80?health():''}<article aria-live="polite"><h3>Последнее событие</h3>${entry(s.log[0])}</article></aside>
  <section><h3>Занятия</h3><div class="tasks">${Object.keys(actions).map(id=>{
@@ -274,7 +304,7 @@ function render(top=true,scan=false){
 function navigation(){return `<nav>${['life','char','cyber','gigs','more'].map(k=>btn(k,k.toUpperCase(),(tab===k||k==='more'&&!['life','char','cyber','gigs'].includes(tab))?'active':'')).join('')}${btn('turn','+6 мес.','quick')}</nav>`}
 function draw(top,scan){
  stopScan?.()
- status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v0.8.5'
+ status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v0.9.5'
  if(top)scrollTo(0,0)
  if(!s){
   if(denied||broken){main.innerHTML='<h2>Сохранение недоступно</h2><p>Проверь доступ к хранилищу браузера. Данные не перезаписаны.</p>'+btn('settings','Сохранения');return}
@@ -309,9 +339,13 @@ async function commit(next,replace=false,scan=false,quiet=false){
   const top=!s?.active||replace
   const before=s
   s=next;broken=false;
+  if(before&&!replace&&!running&&next.log[0]!==before.log[0]){
+   const event=next.log[0]
+   play(next.end?'loss':event?.level?'upgrade':event?.id==='gig'&&!event.won?'loss':event?.id)
+  }
   clearTimeout(timer)
   $('#notice').textContent=''
-  if(top){resetArmory();resetCyber();$('#levels').replaceChildren();kind=-1;tier=0;available=false}
+  if(top){resetArmory();resetCyber();$('#levels').replaceChildren();kind=-1;tier=0;available=false;gigTag=''}
   if(s.chrome.crisis||['override','disconnect'].includes(s.log[0]?.id))tab='life'
   let receipt=false
   if(!quiet&&!top&&s.active&&!s.end&&!s.chrome.crisis){
@@ -324,6 +358,11 @@ async function commit(next,replace=false,scan=false,quiet=false){
    if(e.level)levelNotice(e)
    $('#notice').textContent=s.run.msg||title(e)+' · '+(effect(e,e.id)||age(e.age))
    timer=setTimeout(()=>$('#notice').textContent='',s.run.msg?4000:2200)
+   }
+  }
+  if(!receipt&&!top&&!running&&!s.end){
+   for(const text of traitChanges(before,s)){
+    const el=document.createElement('div');el.textContent=text;$('#levels').append(el);setTimeout(()=>el.remove(),4800)
    }
   }
   const expanded=top?[]:[...main.querySelectorAll('details[open][data-panel]')].map(el=>el.dataset.panel)
@@ -382,7 +421,7 @@ document.onclick=e=>{
  if(key==='disconnect')return commit(dispatch(s,{type:'disconnect'}))
  if(key==='override')return popup('Точка невозврата','<p>Даже снятие всего хрома больше не вернёт контроль. Риск гибели до 3,25% за ход. Это решение необратимо в этой жизни.</p>'+btn('lock','Подтвердить обход','red')+btn('close','Назад'))
  if(key==='lock')return commit(dispatch(s,{type:'override'}))
- if(key==='settings')return popup('Настройки',`<p>Версия 0.8.5 · Сохранение только в этом браузере. Очистка данных и выход из приватного режима могут удалить прогресс.</p>${s?btn('export','Экспорт JSON'):''}${original?btn('raw','Экспорт до обновления'):''}${denied?'':btn('import','Импорт JSON')}${backup?btn('backup','Вернуть резервную копию'):''}${s?btn('new','Новая жизнь'):''}<p>AP — очки действий. XP — опыт атрибута. Зарплата и стресс пока тестовые. Переносимость снижает нагрузку, совместимость повышает шанс установки. Лимиты TECH и COOL учитывают таланты без бонусов хрома.</p>`)
+ if(key==='settings')return popup('Настройки',`${soundPanel()}<p>Версия 0.9.5 · Сохранение только в этом браузере. Очистка данных и выход из приватного режима могут удалить прогресс.</p>${s?btn('export','Экспорт JSON'):''}${original?btn('raw','Экспорт до обновления'):''}${denied?'':btn('import','Импорт JSON')}${backup?btn('backup','Вернуть резервную копию'):''}${s?btn('new','Новая жизнь'):''}<p>AP — очки действий. XP — опыт атрибута. Зарплата и стресс пока тестовые. Переносимость снижает нагрузку, совместимость повышает шанс установки. Лимиты TECH и COOL учитывают таланты без бонусов хрома.</p>`)
  if(key==='new')return popup('Начать заново?',`<p>Legacy сохраняется. За прерванную жизнь LP не начисляются. При создании нового персонажа текущая жизнь перейдёт в резервную копию и заменит предыдущий резерв. Экспортируй важные сохранения заранее.</p>${btn('choose','Выбрать путь','primary')}`)
  if(key==='choose'){modal.close();scrollTo(0,0);return choose()}
  if(key==='replay')return render(true,true)
@@ -399,7 +438,8 @@ document.onclick=e=>{
  if(key==='more')return popup('Разделы',menu(sections)+exitChoices(s))
  if(key.startsWith('deal:'))return cityDialog(s,key.slice(5),popup,btn)
  if(key.startsWith('do:'))return commit(dispatch(s,{type:'city',id:key.slice(3)}))
- if(['life','char','cyber','gigs',...Object.keys(sections)].includes(key)){modal.close();tab=key;return render()}
+ if(['life','char','cyber','gigs',...Object.keys(sections)].includes(key)){if(tab!==key)play('tab');modal.close();tab=key;return render()}
+ if(key.startsWith('tag:')){gigTag=key.slice(4);return render(false)}
  if(key.startsWith('kind')){kind=Number(key.slice(4))-1;return render(false)}
  if(key.startsWith('tier')){tier=Number(key.slice(4));return render(false)}
  if(key==='available'){available=!available;return render(false)}
@@ -412,7 +452,7 @@ document.onclick=e=>{
  if(key.startsWith('ready-'))return runJob(key.slice(6),true)
  if(key.startsWith('run-'))return runJob(key.slice(4),false)
  if(key==='budget')return popup('Бюджет',wallet())
- if(key==='turn'&&(s.ap||budget(s).due))return popup('Завершить ход?',`${forecast(budget(s))}<p>${s.ap?'На отдых уйдёт '+s.ap+' AP. ':''}Стресс после хода — ${budget(s).stress} из 100.</p>${btn('advance','+6 месяцев','primary')}`)
+ if(key==='turn'&&(s.ap||budget(s).due))return popup('Завершить ход?',`${forecast(budget(s))}<p>${s.ap?'На отдых уйдёт '+(s.ap-banking(s))+' AP. ':''}${banking(s)?banking(s)+' AP уйдёт в резерв. ':''}Стресс после хода — ${budget(s).stress} из 100.</p>${btn('advance','+6 месяцев','primary')}`)
  if(key==='start'||key==='turn'||key==='advance')return commit(dispatch(s,{type:key==='start'?'start':'turn'}))
  if(key.startsWith('act-'))return commit(dispatch(s,{type:'act',id:key.slice(4)}))
 }
@@ -464,14 +504,17 @@ async function batch(i){
   render()
   if(blocked(s))return
   const c=current(s),e=s.log[0]
-  const why={halt:'Остановлено вручную или при сворачивании.',injury:'Проверь состояние здоровья.',level:'↑ '+t.stats[e.i??actions[e.id]?.[0]]+' · уровень '+e.level,human:'Humanity · '+psyche(s).name,risk:'Впереди проверка риска. Заверши полугодие вручную.',funds:'Проверь бюджет перед следующим ходом.',age:'Занятие пока недоступно по возрасту.',empty:'Занятие больше не даёт эффекта.',done:'Все ходы завершены.'}
+  const why={personality:'Черта «Сломленный» снята. Отдых снова снимает стресс в полном объёме.',halt:'Остановлено вручную или при сворачивании.',injury:'Проверь состояние здоровья.',level:'↑ '+t.stats[e.i??actions[e.id]?.[0]]+' · уровень '+e.level,human:'Humanity · '+psyche(s).name,risk:'Проверка риска · старение '+ageRisk(s)+'% · приступ '+psyche(s).risk+'%. Подтверди только одно полугодие.',funds:'Проверь бюджет перед следующим ходом.',age:'Занятие пока недоступно по возрасту.',empty:'Занятие больше не даёт эффекта.',done:'Все ходы завершены.'}
   popup(c?'Рутина на паузе':'Рутина завершена','<p>'+(why[reason]||'')+'</p><p>Прошло полугодий · '+(s.age-begin)+' · осталось AP · '+s.ap+'</p>'+
-    (c?'<p>Дальше · '+(s.ap?t[slots(s)[c.slot].list[c.i]]:'+6 мес.')+'</p>'+(reason==='level'||reason==='human'||reason==='halt'?btn('rt:resume','Продолжить','primary'):''):'')+btn('close','Закрыть'))
+    (c?'<p>Дальше · '+(s.ap?t[slots(s)[c.slot].list[c.i]]:'+6 мес.')+'</p>'+(reason==='risk'?btn('turn','Проверить и завершить один ход','primary'):reason==='level'||reason==='human'||reason==='personality'||reason==='halt'?btn('rt:resume','Продолжить','primary'):''):'')+btn('close','Закрыть'))
   if(reason==='story')modal.querySelector('p').textContent=s.run.msg
  }finally{running=false}
 }
 // Reports use actual state changes, including caps, discounts and bonuses.
 import {bosses,equipment} from './catalog.js'
+function traitChanges(old,next){
+ return earnedTraits.flatMap((v,i)=>trait(next,i)===trait(old,i)?[]:[trait(next,i)?'Новая черта · '+v:'Восстановление · '+v.split(' · ')[0]+' больше не действует'])
+}
 function showResult(old,e){
  const fight=old.run.battle, gig=e.gig, chrome=e.item
  const win=fight&&s.run.wins.length>old.run.wins.length
@@ -507,6 +550,7 @@ function showResult(old,e){
   add('Вместимость',b.used+' / '+b.limit)
  }else change('Humanity',b.human-a.human)
  if(e.saved)add('Спасение',typeof e.saved==='string'?e.saved:'Second Heart','green')
+ for(const text of traitChanges(old,s))add('Характер',text,'gold')
  if(e.scar)add('Травма','Постоянная','gold')
  if(old.ap!==s.ap)add('AP',old.ap+' → '+s.ap)
  const chance=gig?'Полный успех · '+offer(old,gig,!!e.prepared).chance+'%':chrome&&e.id==='install'?'Успех установки · '+plan(old,chrome).chance+'%':''
