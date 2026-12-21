@@ -11,7 +11,7 @@ import {gain,need,dispatch as base,incident,ageRisk,preview,heal,offer,ceiling} 
 import {finalReward,rememberBadges,settle,upgrade} from './legacy.js'
 import {check,actions,attributes} from './content.js'
 import {lesson,drawGoals,progress,allowed,choose,sc,meet,updateGoal} from './goals.js'
-import {rank,team,ledger} from './city.js'
+import {rank,team,ledger,jobs} from './city.js'
 
 export const finales=['Штурм башни Arasaka','Прорыв Blackwall','Устранить директора','Адам Смэшер']
 export const cycle=['The New Kid','Rising Stars','Too Much Chrome','The Betrayal','The Final Run']
@@ -296,10 +296,9 @@ export function dispatch(old,c){
  if(s.city.heat===100)flag(s,'wanted')
  if(trial(s)===2&&s.stress>=60)flag(s,'stress60')
  if(trial(s)===4&&s.city.heat>=60)flag(s,'heat60')
- const shift=c.type==='city'&&/^job(?:[0-9]|10)$/.test(c.id)
  const contest=old.run.encounter?.k===7&&old.run.encounter.type==='race'&&old.city.shifts[old.run.encounter.i]===15
- const job=shift?Number(c.id.slice(3)):old.run.encounter?.i
- if((shift||contest)&&rank(s,job)===3&&rank(old,job)<3&&!did(s,'firstChief')){
+ const job=old.run.encounter?.i
+ if(!s.end&&!did(s,'firstChief')&&jobs.some((_,i)=>s.city.shifts[i]>0&&rank(s,i)===3)){
   flag(s,'firstChief');s.cred+=3;r.msg+=' · Первое высшее звание +3 Cred'
  }
  if(contest&&(r.counters['merit'+job]||0)>(old.run.counters['merit'+job]||0)&&!did(s,'careerFinal')){

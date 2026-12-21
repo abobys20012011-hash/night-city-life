@@ -70,7 +70,7 @@ export function showScan(main,s,animate,{btn,blocks,money,traitCard}){
   tick()
   track()
  }
- if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+ if(animate&&!document.documentElement.classList.contains('still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   root.classList.add('running')
   dock.innerHTML='<button class="skip">Пропустить сканирование</button>'
   dock.firstElementChild.onclick=finish

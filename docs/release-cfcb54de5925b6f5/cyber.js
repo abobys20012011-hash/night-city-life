@@ -1,9 +1,14 @@
-import {freeTherapy,budget} from './engine.js'
+import {freeTherapy,budget,overloadForecast} from './engine.js'
 import {combos} from './catalog.js'
 import {decks,currentDeck,stressCost,clinicCred,clinicDiscount,price,sets,set,cy,rescue} from './rules.js'
 import {chanceTone} from './chance.js'
 import {gear,zones,grades,docs,plan,metrics,access,psyche,protectedByHeart} from './chrome.js'
 import {tension,attributes} from './content.js'
+export function overloadText(s,includeEpisode=true){
+ const {episode,conditional,protection,perTurn}=overloadForecast(s)
+ const pct=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:4})+'%'
+ return (includeEpisode?'Приступ · '+pct(episode)+' за ход. ':'')+(protection?protection+' пропустит следующую проверку смерти.':'Риск гибели при приступе · '+pct(conditional)+'. За ход от приступа · до '+pct(perTurn)+'.')
+}
 const cash=n=>n.toLocaleString('ru-RU')+' €$'
 const control=(k,label,cls='')=>`<button class="${cls}" data-do="cx:${k}">${label}</button>`
 const spec=g=>`${g.desc} · CAP ${g.cap} · HUM −${g.load}`
@@ -45,7 +50,7 @@ export function cyber(s){
  <details><summary>Нагрузка и терапия · +${p.combat} п.п. в бою</summary>
  <p>Нагрузка хрома −${m.load}. Временные потери −${c.loss}. При стрессе от 60 заказ с имплантами добавляет потерю 3–5 очков.</p>
  <p>База от 10 до 35 выпадает один раз на жизнь. Каждый уровень TECH даёт +5 до множителей. Специализация Техника и стабилизатор могут увеличить его. Человечность — 100 + 2 × COOL. В Legacy можно купить до +30 вместимости на будущие жизни.</p>
- ${c.locked?'<p>Обход защиты необратим. Стадия закреплена. Риск гибели при приступе — 5%.</p>':'<p>Отдых убирает до 6 временных потерь, терапия — до 25. Снятие уменьшает нагрузку.</p>'}
+ ${c.locked?'<p>Обход защиты необратим. Стадия закреплена. '+overloadText(s)+'</p>':'<p>Отдых убирает до '+(7+3*(s.perks.repair||0))+' временных потерь, терапия — до 25. Снятие уменьшает нагрузку.</p>'}
  ${c.loss&&!c.locked?((s.ap||freeTherapy(s))&&s.cash>=300?control('therapy','Терапия · 300 €$ · '+(freeTherapy(s)?'0 AP':'1 AP'),'prepare'):'<small>Для терапии нужно 300 €$ и 1 AP.</small>'):''}
  </details></div>`
  const menu='<div class="filters">'+Object.entries({body:'Тело',decks:'Деки',list:'Слоты',stash:'Склад',shop:'Рипперы'}).map(([k,v])=>control('mode:'+k,v,k===mode?'chosen':'')).join('')+'</div>'

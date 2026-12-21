@@ -10,11 +10,11 @@ export async function openStore(){
  })
  const slots=db.transaction('slots').objectStore('slots')
  const read=k=>new Promise((resolve,reject)=>{const r=slots.get(k);r.onsuccess=()=>resolve(r.result);r.onerror=reject})
- const [raw,prior,manual,original]=await Promise.all(['active','prior','manual','original'].map(read))
+ const [raw,prior,manual,original,point]=await Promise.all(['active','prior','manual','original','checkpoint'].map(read))
  previous=raw;rawBackup=original||(raw&&/^\{"schemaVersion":[1-6],/.test(raw)?raw:null)
  const safe=x=>{try{return decode(x)}catch{return null}}
  const state=safe(raw),backup=safe(manual)||safe(prior)
- return {original,state,backup,broken:!!raw&&!state,recent:safe(prior)}
+ return {point,original,state,backup,broken:!!raw&&!state,recent:safe(prior)}
 }
 export function write(state,replace=false){
  return new Promise((resolve,reject)=>{
@@ -28,5 +28,19 @@ export function write(state,replace=false){
   try{decode(raw);slots.put(raw,'active')}catch{tx.abort();return}
   tx.oncomplete=()=>{previous=raw;resolve()}
  }
+ })
+}
+
+// A checkpoint never replaces the automatic recovery slots.
+export function checkpoint(expected){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('slots','readwrite'),slots=tx.objectStore('slots')
+  const active=slots.get('active'),saved=slots.get('checkpoint')
+  tx.onabort=()=>reject(Error('conflict'))
+  saved.onsuccess=()=>{
+   if(!previous||active.result!==previous||saved.result!==expected){tx.abort();return}
+   try{decode(previous);slots.put(previous,'checkpoint')}catch{tx.abort()}
+  }
+  tx.oncomplete=()=>resolve(active.result)
  })
 }

@@ -1,4 +1,4 @@
-import {play,soundPanel} from './audio.js'
+import {vibrate,feedbackPanel} from './feedback.js'
 import {traitBonus,trait,earnedTraits,property as ownsEstate} from './perks2.js'
 import {armoryClick,resetArmory} from './armory.js'
 import {specialPanel,advances} from './specialties.js'
@@ -10,7 +10,8 @@ import {dispatch,blocked} from './campaign.js'
 import {birthStats,weights,count,merge,ledger as legendLedger} from './legacy.js'
 import {stressCost as appliedStress} from './rules.js'
 import {talent} from './catalog.js'
-import {actionsPerTurn,banking,partialRate,yieldPerAP} from './engine.js'
+import {overloadText} from './cyber.js'
+import {dangerPremium,actionsPerTurn,banking,partialRate,yieldPerAP} from './engine.js'
 import {previousGear} from './chrome.js'
 import {stressCost,maxLevel,rescue} from './rules.js'
 import {contracts} from './gigs.js'
@@ -26,7 +27,7 @@ import {showScan} from './scan.js'
 import {tension,paths,families,traits,actions,economy,attributes,limits} from './content.js'
 import {create,preview,budget,maxAP,years,recovery,effective,need} from './engine.js'
 import {encode,decode} from './save.js'
-import {openStore,write,originalSave} from './store.js'
+import {checkpoint,openStore,write,originalSave} from './store.js'
 import {ru as t} from './ru.js'
 const $=s=>document.querySelector(s),main=$('main'),modal=$('dialog'),status=$('#status'),file=$('#file')
 for(const [id,n] of Object.entries(contracts))stories[id]=[n,gigs[id].brief||['Защитить караван от перехвата','Доставить груз через границу','Добыть архив, не оставив следов','Закрыть сделку в башне'][gigs[id].kind]]
@@ -37,7 +38,7 @@ const icons={
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[k]+'"/></svg>'
 $('header button').innerHTML=icon('settings')
 let timer
-let s=null,backup=null,tab='life',path='street',pending,busy=false,broken=false,denied=false
+let point,s=null,backup=null,tab='life',path='street',pending,busy=false,broken=false,denied=false
 const signed=n=>(n>0?'+':'')+n
 const age=h=>Math.floor(h/2)+(h%2?' г. 6 мес.':' г.')
 const money=n=>n.toLocaleString('ru-RU')+' €$'
@@ -67,8 +68,8 @@ function emphasize(root){
 }
 function popup(title,body){
  modal.className=''
- modal.removeAttribute('aria-labelledby')
- modal.innerHTML='<div class="row"><h2>'+title+'</h2><button data-do="close" aria-label="Закрыть">'+icon('close')+'</button></div>'+body
+ modal.setAttribute('aria-labelledby','sheetTitle')
+ modal.innerHTML='<div class="row"><h2 id="sheetTitle">'+title+'</h2><button data-do="close" aria-label="Закрыть">'+icon('close')+'</button></div>'+body
  emphasize(modal)
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
@@ -204,7 +205,7 @@ function brief(id,prep=false){
  ${g.spec?'<p class="cyan">Специализация · +3 п.п. к шансу'+(g.silent?' · −1 AP':g.cut?' · +'+g.cut+'% к выплате':'')+' · уже учтено</p>':''}
  ${g.rental?'<p class="gold">Аренда деки · 15% из выплаты уже вычтены. При провале плата нулевая. Установи свою деку, чтобы получать полную сумму.</p>':''}
  ${g.tier>=3?'<p class="gold">+15% за идеальный исход'+(g.kind===2?' или полный успех с подготовкой':'')+' · один бонус сверх ставки</p>':''}
- ${g.danger&&g.tier>=3?'<p class="gold">За риск +17% · уже в выплатах</p>':''}
+ ${g.danger&&g.tier>=3?'<p class="gold">За риск +'+dangerPremium+'% · уже в выплатах</p>':''}
  <small>Идеально или успех · +${g.credGain} Cred</small><p>${stories[id][1]} · ${g.tags.map(t=>tagNames[t]||t).join(" / ")}</p><small>Тир ${['','I','II','III','IV','V','VI'][g.tier]} · ${kinds[g.kind]} · с ${g.age} лет · ${g.cred} Cred</small>
  ${s.city.partner>=0?'<p>Напарник · '+names[s.city.partner]+'. Доля 15% уже вычтена из наград. При катастрофе возможна травма.'+(g.danger?' При катастрофе риск гибели напарника 5%.':'')+(s.city.contacts[s.city.partner].bond[3]<20?' При низкой верности риск предательства 15%.':'')+'</p>':''}
  <p>Твои параметры / ориентир<br>${stat(g.i,g.req[0])} · ${stat(g.j,g.req[1])}</p>
@@ -265,7 +266,7 @@ function wallet(){
 }
 function warning(){
  const p=psyche(s)
- return p.risk?`<p class="gold hazard">${p.name} · риск приступа ${p.risk}%. При приступе +${appliedStress(s,p.stage*tension.episode)} стресса, −${p.stage*2} HUM${p.penalty?', −'+p.penalty+' AP':''}. ${s.chrome.locked?(protectedByHeart(s)?'Second Heart готов.':'Риск гибели 3,25% за ход.'):''}</p>`:''
+ return p.risk?`<p class="gold hazard">${p.name} · риск приступа ${p.risk}%. При приступе +${appliedStress(s,p.stage*tension.episode)} стресса, −${p.stage*2} HUM${p.penalty?', −'+p.penalty+' AP':''}. ${s.chrome.locked?overloadText(s,false):''}</p>`:''
 }
 function life(){
  const b=budget(s)
@@ -301,10 +302,10 @@ function render(top=true,scan=false){
  draw(top,scan)
  emphasize(main)
 }
-function navigation(){return `<nav>${['life','char','cyber','gigs','more'].map(k=>btn(k,k.toUpperCase(),(tab===k||k==='more'&&!['life','char','cyber','gigs'].includes(tab))?'active':'')).join('')}${btn('turn','+6 мес.','quick')}</nav>`}
+function navigation(){return `<nav aria-label="Разделы игры">${['life','char','cyber','gigs','more'].map(k=>btn(k,({life:'Жизнь',char:'Герой',cyber:'Хром',gigs:'Гиги',more:'Ещё'})[k],(tab===k||k==='more'&&!['life','char','cyber','gigs'].includes(tab))?'active':'')).join('')}${btn('turn','+6 мес.','quick')}</nav>`}
 function draw(top,scan){
  stopScan?.()
- status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v0.9.9'
+ status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v1.0'
  if(top)scrollTo(0,0)
  if(!s){
   if(denied||broken){main.innerHTML='<h2>Сохранение недоступно</h2><p>Проверь доступ к хранилищу браузера. Данные не перезаписаны.</p>'+btn('settings','Сохранения');return}
@@ -322,7 +323,7 @@ function draw(top,scan){
   main.innerHTML=`<article class="crisis"><small>АВАРИЙНЫЙ ПРОТОКОЛ · 06</small><h2>Чужой сигнал</h2><p>Ты кладёшь руку на стол. На экране риппера она ещё движется. Система просит выбрать, чей сигнал считать настоящим.</p>
   <p>Отключение вернёт все импланты на склад, обнулит временные потери и займёт 1 AP. Деньги и импланты сохранятся.</p>
   ${btn('disconnect','Отключить хром','primary')}
-  <p>Обход оставит импланты и боевой бонус +60 п.п., но навсегда закрепит киберпсихоз и риск приступа 65%. Каждый приступ после обхода несёт 5% риска гибели.</p>
+  <p>Обход оставит импланты и боевой бонус +60 п.п., но навсегда закрепит киберпсихоз. ${overloadText(s)}</p>
   ${btn('override','Обойти защиту','red')}</article>`;scrollTo(0,0);return
  }
  main.innerHTML=`<div class="hud"><div class="row"><div class="identity"><b>${s.name}</b><small>${age(s.age)} · ${paths[s.path].name}</small></div><button class="wallet" data-do="budget"><small>Баланс ›</small><span class="gold">${money(s.cash)}</span></button><div><small>Cred</small>${s.cred}</div>${blocks(s.ap,actionsPerTurn(s))}</div>
@@ -341,7 +342,7 @@ async function commit(next,replace=false,scan=false,quiet=false){
   s=next;broken=false;
   if(before&&!replace&&!running&&next.log[0]!==before.log[0]){
    const event=next.log[0]
-   play(next.end?'loss':event?.level?'upgrade':event?.id==='gig'&&!event.won?'loss':event?.id)
+   vibrate(next.end?'loss':event?.level?'upgrade':event?.id==='gig'&&!event.won?'loss':event?.id)
   }
   clearTimeout(timer)
   $('#notice').textContent=''
@@ -377,6 +378,35 @@ async function commit(next,replace=false,scan=false,quiet=false){
   console.error(e);status.textContent='Ошибка'
   popup('Ход не записан',e.message==='conflict'?'В другой вкладке есть изменения. Обнови страницу.':'Проверь свободное место и разрешения браузера. Прежние данные сохранены.')
  }finally{busy=false}
+}
+function pointInfo(){
+ if(!point)return '<small>Ручная точка ещё не создана.</small>'
+ try{
+  const v=decode(point)
+  return '<p>'+v.name+' · '+age(v.age)+' · '+money(v.cash)+'</p><small>'+paths[v.path].name+' · '+v.ap+' AP · '+v.cred+' Cred</small>'
+ }catch{return '<small>Точка повреждена. Создай новую.</small>'}
+}
+async function pin(){
+ if(!s?.active||s.end||busy)return
+ busy=true
+ try{point=await checkpoint(point);settings(true)}
+ catch{popup('Точка не записана','Обнови страницу и проверь свободное место. Прогресс не изменён.')}
+ finally{busy=false}
+}
+function settings(saved=false){
+ let valid=false
+ try{if(point)valid=!!decode(point)}catch{}
+ popup('Настройки',`<div class="settingsBody">
+ <div class="row"><strong>Night City Incremental</strong><small>v1.0</small></div>
+ ${feedbackPanel()}
+ <section class="pinSlot"><h3>Ручная точка</h3>${saved?'<small role="status" class="green">Точка сохранена</small>':''}
+ ${pointInfo()}
+ <div class="saveGrid">${s?.active&&!s.end?btn('pin',point?'Обновить точку':'Создать точку','prepare'):''}${valid?btn('restorePoint','Загрузить'):''}</div></section>
+ <h3>Перенос прогресса</h3><p>Автосохранение и ручная точка хранятся в этом браузере. Перед очисткой данных экспортируй текущую жизнь.</p>
+ <div class="saveGrid">${s?btn('export','Экспорт JSON'):''}${denied?'':btn('import','Импорт JSON')}${original?btn('raw','До обновления'):''}${backup?btn('backup','Резервная копия'):''}</div>
+ <details><summary>Справочник</summary><p>AP — очки действий. Один ход длится полгода. В конце хода свободные очки идут в резерв или на отдых.</p><p>XP — опыт атрибута. С 18 лет отстающие атрибуты получают до 25% дополнительного опыта за тренировку. При стрессе от 80 падают шансы на гиге.</p><p>TECH увеличивает вместимость хрома. Переносимость снижает нагрузку на Humanity, совместимость повышает шанс установки.</p><p>LP — очки наследия. Повторное завершение той же жизни не приносит новых LP.</p></details>
+ <details><summary>Авторы и лицензии</summary><p>Заголовки · Circuit, создан для игры. Основной шрифт · Manrope · <a href="./OFL.txt" target="_blank" rel="noopener">SIL Open Font License</a>.</p></details>
+ ${s?btn('new','Новая жизнь'):''}</div>`)
 }
 function confirmLoad(v){
  pending=v
@@ -419,9 +449,15 @@ document.onclick=e=>{
   path=key.slice(5);$('form button').textContent='Начать как '+paths[path].name;document.querySelectorAll('.path').forEach(b=>b.setAttribute('aria-pressed',b.dataset.do===key));return
  }
  if(key==='disconnect')return commit(dispatch(s,{type:'disconnect'}))
- if(key==='override')return popup('Точка невозврата','<p>Даже снятие всего хрома больше не вернёт контроль. Риск гибели до 3,25% за ход. Это решение необратимо в этой жизни.</p>'+btn('lock','Подтвердить обход','red')+btn('close','Назад'))
+ if(key==='override')return popup('Точка невозврата','<p>Даже снятие всего хрома больше не вернёт контроль. '+overloadText(s)+' Это решение необратимо в этой жизни.</p>'+btn('lock','Подтвердить обход','red')+btn('close','Назад'))
  if(key==='lock')return commit(dispatch(s,{type:'override'}))
- if(key==='settings')return popup('Настройки',`${soundPanel()}<p>Версия 0.9.9 · Сохранение только в этом браузере. Очистка данных и выход из приватного режима могут удалить прогресс.</p>${s?btn('export','Экспорт JSON'):''}${original?btn('raw','Экспорт до обновления'):''}${denied?'':btn('import','Импорт JSON')}${backup?btn('backup','Вернуть резервную копию'):''}${s?btn('new','Новая жизнь'):''}<p>AP — очки действий. XP — опыт атрибута. С 80 стресса штраф к гигам растёт каждые 5 пунктов. С 18 лет тренировка отстающих атрибутов даёт до +25% XP. Переносимость снижает нагрузку, совместимость повышает шанс установки. Лимиты TECH и COOL учитывают таланты без бонусов хрома.</p>`)
+ if(key==='settings')return settings()
+ if(key==='pin'&&s?.active&&!s.end){
+  if(point)return popup('Заменить ручную точку?',pointInfo()+btn('pinYes','Заменить','primary')+btn('settings','Отмена'))
+  return pin()
+ }
+ if(key==='pinYes')return pin()
+ if(key==='restorePoint'&&point)return confirmLoad(decode(point))
  if(key==='new')return popup('Начать заново?',`<p>Legacy сохраняется. За прерванную жизнь LP не начисляются. При создании нового персонажа текущая жизнь перейдёт в резервную копию и заменит предыдущий резерв. Экспортируй важные сохранения заранее.</p>${btn('choose','Выбрать путь','primary')}`)
  if(key==='choose'){modal.close();scrollTo(0,0);return choose()}
  if(key==='replay')return render(true,true)
@@ -431,18 +467,18 @@ document.onclick=e=>{
  if(key==='backup')return confirmLoad(backup)
  if(key==='load')return commit(merge(s,pending),true)
  if(key==='export'||key==='raw'){
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([key==='raw'?original:encode(s,1)],{type:'application/json'}));a.download='Night-City-'+s.age+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);return
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([key==='raw'?original:encode(s,1)],{type:'application/json'}));a.download='Night-City-'+(key==='raw'?'original-':'')+(s?.age||0)+'-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);return
  }
  if(key.startsWith('mate:'))return commit(dispatch(s,{type:'mate',index:Number(key.slice(5))}),false,false,true)
  if(key==='decks'){showDecks();tab='cyber';modal.close();return render()}
  if(key==='more')return popup('Разделы',menu(sections)+exitChoices(s))
  if(key==='districtGigs'){
   kind=s.city.place%4;tier=0;available=false;gigTag='';tab='gigs'
-  modal.close();play('tab');return render()
+  modal.close();return render()
  }
  if(key.startsWith('deal:'))return cityDialog(s,key.slice(5),popup,btn)
  if(key.startsWith('do:'))return commit(dispatch(s,{type:'city',id:key.slice(3)}))
- if(['life','char','cyber','gigs',...Object.keys(sections)].includes(key)){if(tab!==key)play('tab');modal.close();tab=key;return render()}
+ if(['life','char','cyber','gigs',...Object.keys(sections)].includes(key)){const moved=tab!==key;modal.close();tab=key;render();if(moved)main.firstElementChild?.classList.add('tabIn');return}
  if(key.startsWith('tag:')){gigTag=key.slice(4);return render(false)}
  if(key.startsWith('kind')){kind=Number(key.slice(4))-1;return render(false)}
  if(key.startsWith('tier')){tier=Number(key.slice(4));return render(false)}
@@ -466,7 +502,7 @@ file.onchange=async()=>{
  try{if(f.size>8000000)throw Error();confirmLoad(decode(await f.text()))}
  catch{popup('Файл отклонён','Файл повреждён, слишком велик или создан в другой версии. Прогресс не изменён.')}
 }
-try{const data=await openStore();original=originalSave();s=data.state;broken=data.broken;backup=broken?data.recent||data.backup:data.backup}catch{denied=true}
+try{const data=await openStore();point=data.point;original=originalSave();s=data.state;broken=data.broken;backup=broken?data.recent||data.backup:data.backup}catch{denied=true}
 render()
 let draft
 function routineClick(key){

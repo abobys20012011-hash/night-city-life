@@ -3,7 +3,7 @@ import {grade,master,edge as specialty,premium} from './specs.ts'
 import {trial,trait,property,gigEdge,world} from './perks2.ts'
 import {benefit,pension,toolsBonus} from './employment.ts'
 import {actors} from './catalog.ts'
-import {pain,deck,did,roll as friendRoll,talentRoll,hasT,has,set,maxLevel,freshRun,stressCost,healing,boost,xpRate,saveLife,risk,injureChance,inc,flag,corrupt,teamPower,netPower} from './rules.ts'
+import {pain,deck,did,roll as friendRoll,talentRoll,hasT,has,set,maxLevel,freshRun,stressCost,healing,boost,xpRate,saveLife,rescue,risk,injureChance,inc,flag,corrupt,teamPower,netPower} from './rules.ts'
 import {empty,weights,count,birthStats,settle} from './legacy.ts'
 import type {Tree,Profile} from './legacy.ts'
 import {initial,ledger,transact,assist,helper,gigAfter,familyCost,advanceCity,localBonus,oddsBonus} from './city.ts'
@@ -81,6 +81,7 @@ export function budget(s:Life){
  return {profit,business,pension:pension(s),upkeep,rent,comfort,income,fees,due,paid,gap,net:income+profit-paid-fees,after:s.cash+profit-paid,rest,penalty,stress:s.stress-rest+penalty}
 }
 export const stressPenalty=(s:Life)=>s.stress>=80?5+Math.floor((s.stress-80)/5)*2-2*(s.perks.focus||0):0
+export const dangerPremium=27
 export function offer(s:Life,id:string,prep=false){
  check(Object.hasOwn(gigs,id))
  const g=gigs[id]
@@ -99,7 +100,7 @@ export function offer(s:Life,id:string,prep=false){
  const chance=Math.max(5,Math.min(98,55+onboarding+specialtyEase+outfit+edge+specialty(s,g.kind)+3*Number(did(s,'public2'))+gigEdge(s,g.kind,prep)+(world(s)===0&&g.kind===2?-8:world(s)===1&&g.kind===1?6:0)+boost(s,g.kind,g.tags)+Math.round(assist(s,g.kind)*teamPower(s))+oddsBonus(s,g.kind)+toolsBonus(s,g.kind)+(g.kind===0?psyche(s).combat:0)-[0,3,8,15][injury(s)]-strain+(prep?(hasT(s,37)?20:10)+3*(p.prep||0):0)+4*(effective(s,g.i)-g.req[0])+2*(effective(s,g.j)-g.req[1])))
  const rental=g.kind===2&&g.tier>=3&&!deck(s)
  const cut=g.kind===3?premium(s):0
- const rate=(1+cut/100)*(rental?.85:1)*(g.tier>=3?[1,1.17,1.11,.96][g.kind]:1)*(trial(s)===1?.7:1)*(world(s)===2?1.15:1)*[0,1.32,1.08,1,.93,.82,.68][g.tier]*(danger&&g.tier>=3?1.27:1)*(1+(bonus(s,'pay')+localBonus(s,g.kind)+35*hasT(s,28)+25*(hasT(s,56)&&g.tags.includes('smuggling'))+20*(g.kind===2&&has(s,8)))/100)*(helper(s) ? .85 : 1)
+ const rate=(1+cut/100)*(rental?.85:1)*(g.tier>=3?[1,1.17,1.11,.96][g.kind]:1)*(trial(s)===1?.7:1)*(world(s)===2?1.15:1)*[0,1.32,1.08,1,.93,.82,.68][g.tier]*(danger&&g.tier>=3?1+dangerPremium/100:1)*(1+(bonus(s,'pay')+localBonus(s,g.kind)+35*hasT(s,28)+25*(hasT(s,56)&&g.tags.includes('smuggling'))+20*(g.kind===2&&has(s,8)))/100)*(helper(s) ? .85 : 1)
  const stress=(n:number)=>Math.min(100-s.stress,stressCost(s,Math.round(n*[0,1,1.4,1.8,2.2,2.7,3.1][g.tier])+bonus(s,'stress')))
  const xp=(n:number)=>s.stats[g.i]===maxLevel(s)?0:Math.round(n*g.tier*(g.i===2?1.08:1)*(1+.035*Math.max(0,s.stats[g.i]-4)+.075*Math.max(0,s.stats[g.i]-8))*(1+(bonus(s,'xp')+xpRate(s,g.i))/100))
  const perfect=Math.round(chance*(.15+.1*has(s,20)+.03*(p.perfect||0))),partial=Math.round((100-chance)*.4),critical=Math.max(1,Math.round((100-chance)*(.1-.01*(p.safety||0))))
@@ -145,6 +146,13 @@ export function historyTotals(log:Event[]){
  const t={earned:0,spent:0,jobs:0,wins:0,partial:log.length>0&&!log.some(e=>e.id==='start')}
  for(const e of log)addEvent(t,e)
  return t
+}
+export const overloadRisk=s=>risk(s,5)
+export function overloadForecast(s){
+ const chrome={...s.chrome,locked:true,cooldown:Math.max(0,s.chrome.cooldown-1)}
+ const next={...s,chrome},episode=psyche(next).risk,protection=rescue(next)
+ const conditional=protection?0:overloadRisk(next)
+ return {episode,conditional,protection,perTurn:Number((episode*conditional/100).toFixed(4))}
 }
 export function incident(s,e,cause,prob,draw){
  e.deathCheck=true
@@ -215,7 +223,7 @@ export function dispatch(old:Life,c:Command):Life{
      if(p.stage===5&&!s.chrome.locked)s.chrome.crisis=true
      if(s.chrome.locked){
       event.deathCheck=true
-      incident(s,event,'overload',risk(s,5),roll(old,'overload',8))
+      incident(s,event,'overload',overloadRisk(s),roll(old,'overload',8))
      }
     }
    }
@@ -275,7 +283,6 @@ export function dispatch(old:Life,c:Command):Life{
    }
    gain(s,g.i,xp)
    event={...event,gig:g.id,won,credit:s.cred-old.cred,outcome,prepared:!!c.prep,cash,xp,stress,level:s.stats[g.i]>old.stats[g.i]?s.stats[g.i]:0}
-   if(helper(s))event.mate=gigAfter(s,outcome,roll(s,g.id,9),g.danger)
    if(g.danger&&outcome>=3){
     if(outcome===4){
      event.deathCheck=true
@@ -285,6 +292,8 @@ export function dispatch(old:Life,c:Command):Life{
     s.hp=s.end?0:Math.min(ceiling(s),Math.max(1,old.hp-(roll(s,g.id,17)<injureChance(s,outcome===4)&&!(outcome===3&&hasT(s,47))?(outcome===4?g.severe:g.wound):0)))
     event.hpChange=s.hp-old.hp
    }
+   // Resolve field medicine before injury removes the selected partner.
+   if(helper(s))event.mate=gigAfter(s,outcome,roll(s,g.id,9),g.danger)
   }else{
    check(c.type==='act')
    const {i,xp,cash,stress,reason,hpChange,hum}=preview(s,c.id);check(!reason)

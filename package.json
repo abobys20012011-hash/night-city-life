@@ -1,6 +1,6 @@
 {
   "name": "night-city-life",
-  "version": "0.9.9",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,6 +8,6 @@
   },
   "scripts": {
     "build": "node build.mjs && node pages.mjs",
-    "test": "node --test tests/city.mjs tests/core.mjs tests/plan.mjs tests/acceptance.mjs tests/endgame.mjs tests/migrate.mjs tests/tuning.mjs tests/rewards.mjs tests/late.mjs tests/routines.mjs tests/social.mjs tests/careers.mjs tests/update2.mjs tests/balance71.mjs tests/chrome72.mjs tests/living.mjs tests/revision74.mjs tests/specs.mjs tests/patch82.mjs tests/arsenal.mjs tests/statistics.mjs tests/balance90.mjs tests/patch91.mjs tests/patch92.mjs tests/patch94.mjs tests/patch95.mjs tests/patch96.mjs tests/patch97.mjs tests/patch98.mjs tests/site98.mjs tests/patch99.mjs"
+    "test": "node --test tests/city.mjs tests/core.mjs tests/plan.mjs tests/acceptance.mjs tests/endgame.mjs tests/migrate.mjs tests/tuning.mjs tests/rewards.mjs tests/late.mjs tests/routines.mjs tests/social.mjs tests/careers.mjs tests/update2.mjs tests/balance71.mjs tests/chrome72.mjs tests/living.mjs tests/revision74.mjs tests/specs.mjs tests/patch82.mjs tests/arsenal.mjs tests/statistics.mjs tests/balance90.mjs tests/patch91.mjs tests/patch92.mjs tests/patch94.mjs tests/patch95.mjs tests/patch96.mjs tests/patch97.mjs tests/patch98.mjs tests/site98.mjs tests/patch99.mjs tests/hotfix99.mjs tests/release100.mjs tests/chrome-balance.mjs"
   }
 }

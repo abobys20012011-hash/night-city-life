@@ -1,0 +1,55 @@
+<meta charset="utf-8"><style>body{background:#444;margin:0}iframe{border:none;vertical-align:top}pre{color:white;margin:0}</style><pre></pre>
+<script type=module>
+const log=x=>document.querySelector('pre').textContent+=x+'\n'
+const delay=()=>new Promise(r=>setTimeout(r,75))
+for(const [width,height] of [[360,800],[390,844],[412,915],[844,390],[1280,800]]){
+ let f=document.createElement('iframe')
+ f.width=width;f.height=height;f.src='./game/index.html?size='+width+'&run='+Date.now()
+ document.body.append(f)
+ const q=k=>f.contentDocument.querySelector(k)
+ const wait=async k=>{for(let i=0;i<60;i++){if(q(k))return q(k);await delay()}throw Error(k)}
+ const check=()=>{if(f.contentDocument.documentElement.scrollWidth>f.contentDocument.documentElement.clientWidth)throw Error('overflow '+width)}
+ const click=async k=>{(await wait('[data-do="'+k+'"]')).click();await delay();check()}
+ try{
+ await wait('main section,nav');await f.contentDocument.fonts.load('14px Circuit');if(!(await f.contentDocument.fonts.load('15px Manrope','Журнал')).length)throw Error('Manrope');check()
+ if(q('form')){
+ await click('pick-nomad');q('form input').value='БОЕЦ';q('form button').click()
+ await wait('.biometry');q('.skip')?.click();await wait('[data-do=start]');check();await click('start')
+ }
+ await wait('nav')
+ await click('settings');await click('pin');await wait('[data-do=restorePoint]');await click('close')
+ await click('budget');if(!q('dialog[open] .forecast'))throw Error('budget');await click('close')
+ for(const page of ['world','career','groups','social','crew','family','assets']){await click('more');await click(page)};await click('life')
+ await click('cyber');await click('cx:zone:2');await click('close');await click('life')
+ await click('gigs')
+ const pct=q('[data-do="open-ring"] .winbox .pct')
+ if(!pct||parseFloat(f.contentWindow.getComputedStyle(pct).fontSize)!==14)throw Error('chance size')
+ for(const v of f.contentDocument.querySelectorAll('.winbox .pct')){
+  const n=parseInt(v.textContent),color=f.contentWindow.getComputedStyle(v).color
+  if(color!==(n<50?'rgb(255, 133, 136)':n<75?'rgb(255, 218, 101)':'rgb(86, 229, 159)'))throw Error('chance color '+color)
+ }
+ await click('open-ring')
+ const dlg=q('dialog')
+ if(dlg.querySelectorAll('.result>.pct').length!==5||dlg.querySelector('.chanceTop .pct').textContent!==pct.textContent||dlg.scrollWidth>dlg.clientWidth)throw Error('odds')
+ if([...dlg.querySelectorAll('.result>.pct')].reduce((n,x)=>n+parseInt(x.textContent),0)!==100)throw Error('distribution')
+ await click('close');await click('life')
+ if(q('[data-do=act-help]').disabled){await click('turn');if(q('dialog[open]'))await click('advance')}
+ const count=()=>f.contentDocument.querySelectorAll('.hud .lit').length;const before=count()
+ await click('act-help')
+ if(count()!==before-1)throw Error('AP spend')
+ let old=q('.hud').textContent
+ await click('char');await click('more');await click('log');await click('life')
+ const loaded=new Promise(resolve=>f.addEventListener('load',resolve,{once:true}));f.contentWindow.location.reload();await loaded;await wait('nav');await f.contentDocument.fonts.ready;check()
+ if(count()!==before-1)throw Error('AP persistence')
+ if(q('.hud').textContent!==old)throw Error('reload')
+ await click('turn');if(q('dialog[open]'))await click('advance')
+ if(!count()||q('.hud i:not(.lit)'))throw Error('AP refresh')
+ if(q('.hud').textContent===old)throw Error('turn')
+ await click('settings');await click('restorePoint');await click('load');await wait('nav')
+ if(count()!==before)throw Error('checkpoint')
+ await click('settings');await click('close')
+ log(width+' OK '+q('.hud').textContent)
+ }catch(e){log(width+' FAIL '+e);break}
+ f.remove()
+}
+</script>

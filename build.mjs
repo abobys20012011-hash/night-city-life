@@ -4,6 +4,7 @@ import {stripTypeScriptTypes} from 'node:module'
 import {readFileSync,writeFileSync,cpSync,mkdirSync} from 'node:fs'
 import './src/gigs.ts'
 mkdirSync('dist',{recursive:true})
+rmSync('dist/audio.js',{force:true})
 for(const name of ['specs','living','perks2','district','careers','employment','social','threads','routines','catalog','goals','campaign','combat','rules','content','legacy','chrome','city','gigs','engine','save'])writeFileSync('dist/'+name+'.js',stripTypeScriptTypes(readFileSync('src/'+name+'.ts','utf8')).replace(/[ \t]+$/gm,'').replaceAll('.ts\'','.js\''))
 cpSync('web','dist',{recursive:true})
 // Give every module in a release the same cache key, including transitive imports.

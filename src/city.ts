@@ -141,7 +141,7 @@ export function deals(s:Life){
  industries.forEach((name,i)=>{
   const r=rank(s,i),risky=i===2||i===8||i===10,h=risky?(news(s)===3?25:15):0
   const dept=company(s,i),reliable=!risky&&c.rep[dept]>=50
-  const seniority=r===3?Math.max(0,Math.min(64,c.shifts[i]-16))*225:0
+  const seniority=r===3?Math.max(0,Math.min(64,c.shifts[i]-15))*225:0
   const skill=r===3?Math.max(0,s.stats[stats[i]]-8)*870:0
   const rate=Math.round(([1650,3350,6750,11200][r]+i*25+seniority+skill)*(1+.1*(s.perks.salary||0)+.25*hasT(s,51))*(risky?1.3:reliable?1.1:1)*(news(s)===2?.8:1))
   const pay=(s.run.counters['premium'+i]||0)>c.shifts[i]?Math.round(rate*1.1):rate
