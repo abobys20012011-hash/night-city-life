@@ -454,3 +454,7 @@ dialog:has(.rtDraft)>button.primary{margin:0;flex-shrink:0}
 .bossMove.now b{color:#ff998b}
 .bossMove span{display:block;color:#89edda;margin-top:6px;font-weight:700}
 .bossMove small{display:block;margin-top:3px;font-size:13px;color:#d1d6e0}
+.nextAward{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0}
+.nextAward b{color:var(--cyan)}
+.nextAward :is(small,progress){grid-column:1/-1}
+.nextAward progress{width:100%;height:6px;accent-color:var(--cyan)}

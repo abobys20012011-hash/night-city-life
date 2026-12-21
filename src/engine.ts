@@ -55,13 +55,15 @@ export function preview(s:Life,id:string){
  check(Object.hasOwn(actions,id))
  const [i,x,d,m,a]=actions[id]
  const stress=Math.min(100-s.stress,Math.max(-s.stress,stressCost(s,id==='rest'&&trait(s,7)?Math.round((d-bonus(s,'rest'))*.85):d+(d>0?bonus(s,'stress'):id==='rest'?-bonus(s,'rest'):0))))
- const xp=i<0||s.stats[i]===maxLevel(s)?0:Math.round(x*(1+.07*Math.max(0,s.stats[i]-3)+(id==='work'?0:.095)*Math.max(0,s.stats[i]-8))*(100+bonus(s,'xp')+xpRate(s,i)+15*(['study','sport','game'].includes(id)?s.perks[id]||0:0))/100)
+ // A specialist can catch up on neglected attributes through everyday training.
+ const catchup=i<0||id==='work'||s.age<36?0:Math.min(25,5*Math.max(0,Math.max(...s.stats)-s.stats[i]-4))
+ const xp=i<0||s.stats[i]===maxLevel(s)?0:Math.round(x*(1+.07*Math.max(0,s.stats[i]-3)+(id==='work'?0:.12)*Math.max(0,s.stats[i]-8))*(100+catchup+bonus(s,'xp')+xpRate(s,i)+15*(['study','sport','game'].includes(id)?s.perks[id]||0:0))/100)
  const base=id==='work'&&years(s)>=economy.adult?economy.work+economy.perCool*(effective(s,4)-1):m
  const cash=Math.round(base*(100+bonus(s,'pay'))/100)
- const hpChange=id==='rest'?heal(s,15+5*(s.perks.heal||0)):0
- const hum=id==='rest'&&!s.chrome.locked?Math.min(s.chrome.loss,6+3*(s.perks.repair||0)):0
+ const hpChange=id==='rest'?heal(s,18+5*(s.perks.heal||0)):0
+ const hum=id==='rest'&&!s.chrome.locked?Math.min(s.chrome.loss,7+3*(s.perks.repair||0)):0
  const reason=years(s)<a?'age':!s.ap?'ap':!xp&&!cash&&!hpChange&&!hum&&stress>=0?'empty':''
- return {i,xp,cash,stress:stress||0,reason,a,hpChange,hum}
+ return {i,xp,catchup,cash,stress:stress||0,reason,a,hpChange,hum}
 }
 // Reserve at most one unused point from age 70½. It cannot also heal or reduce stress.
 export const banking=s=>s.age>=141?Math.min(s.ap,2-(s.run.counters.reserve||0)):0
@@ -78,6 +80,7 @@ export function budget(s:Life){
  const penalty=gap?Math.min(100-s.stress+rest,Math.ceil(economy.shortStress*gap/due)):0
  return {profit,business,pension:pension(s),upkeep,rent,comfort,income,fees,due,paid,gap,net:income+profit-paid-fees,after:s.cash+profit-paid,rest,penalty,stress:s.stress-rest+penalty}
 }
+export const stressPenalty=(s:Life)=>s.stress>=80?5+Math.floor((s.stress-80)/5)*2-2*(s.perks.focus||0):0
 export function offer(s:Life,id:string,prep=false){
  check(Object.hasOwn(gigs,id))
  const g=gigs[id]
@@ -87,25 +90,29 @@ export function offer(s:Life,id:string,prep=false){
  const cost=required-reserved
  const danger=(g.kind===0&&g.tier>2)||['ring','keeper','spar','finals'].includes(id)
  const reason=danger&&injury(s)===3?'hurt':s.completed.includes(id)?'done':years(s)<g.age?'age':s.cred<g.cred?'cred':s.log.some(e=>e.age===s.age&&e.gig===id)?'used':s.ap<cost?'ap':''
+ const strain=stressPenalty(s)
  const p=s.perks,edge=(p.luck||0)+3*(p[['fight','stealth','net','talk'][g.kind]]||0)+(helper(s)?2*(p.team||0):0)
  const outfit=loadout(s)[['fight','stealth','net','talk'][g.kind]]||0
- const chance=Math.max(5,Math.min(98,55+outfit+edge+specialty(s,g.kind)+3*Number(did(s,'public2'))+gigEdge(s,g.kind,prep)+(world(s)===0&&g.kind===2?-8:world(s)===1&&g.kind===1?6:0)+boost(s,g.kind,g.tags)+Math.round(assist(s,g.kind)*teamPower(s))+oddsBonus(s,g.kind)+toolsBonus(s,g.kind)+(g.kind===0?psyche(s).combat:0)-[0,3,8,15][injury(s)]-(s.stress>=80?5-2*(p.focus||0):0)+(prep?(hasT(s,37)?20:10)+3*(p.prep||0):0)+4*(effective(s,g.i)-g.req[0])+2*(effective(s,g.j)-g.req[1])))
+ // Narrow the early gap without granting more free chance to fully equipped builds.
+ const onboarding=g.tier===1?Math.max(0,6-s.cred):g.tier===2?2:0
+ const specialtyEase=g.tier>=3?[0,3,4,0][g.kind]:0
+ const chance=Math.max(5,Math.min(98,55+onboarding+specialtyEase+outfit+edge+specialty(s,g.kind)+3*Number(did(s,'public2'))+gigEdge(s,g.kind,prep)+(world(s)===0&&g.kind===2?-8:world(s)===1&&g.kind===1?6:0)+boost(s,g.kind,g.tags)+Math.round(assist(s,g.kind)*teamPower(s))+oddsBonus(s,g.kind)+toolsBonus(s,g.kind)+(g.kind===0?psyche(s).combat:0)-[0,3,8,15][injury(s)]-strain+(prep?(hasT(s,37)?20:10)+3*(p.prep||0):0)+4*(effective(s,g.i)-g.req[0])+2*(effective(s,g.j)-g.req[1])))
  const rental=g.kind===2&&g.tier>=3&&!deck(s)
  const cut=g.kind===3?premium(s):0
- const rate=(1+cut/100)*(rental?.85:1)*(g.kind===1&&g.tier>=3?1.12:1)*(trial(s)===1?.7:1)*(world(s)===2?1.15:1)*[0,1.28,1.04,1,.93,.84,.74][g.tier]*(danger&&g.tier>=3?1.17:1)*(1+(bonus(s,'pay')+localBonus(s,g.kind)+35*hasT(s,28)+25*(hasT(s,56)&&g.tags.includes('smuggling'))+20*(g.kind===2&&has(s,8)))/100)*(helper(s) ? .85 : 1)
- const stress=(n:number)=>Math.min(100-s.stress,stressCost(s,Math.round(n*[0,1,1.6,2.05,2.5,3,3.55][g.tier])+bonus(s,'stress')))
- const xp=(n:number)=>s.stats[g.i]===maxLevel(s)?0:Math.round(n*g.tier*(1+.035*Math.max(0,s.stats[g.i]-4)+.055*Math.max(0,s.stats[g.i]-8))*(1+(bonus(s,'xp')+xpRate(s,g.i))/100))
+ const rate=(1+cut/100)*(rental?.85:1)*(g.tier>=3?[1,1.17,1.11,.96][g.kind]:1)*(trial(s)===1?.7:1)*(world(s)===2?1.15:1)*[0,1.32,1.08,1,.93,.82,.68][g.tier]*(danger&&g.tier>=3?1.27:1)*(1+(bonus(s,'pay')+localBonus(s,g.kind)+35*hasT(s,28)+25*(hasT(s,56)&&g.tags.includes('smuggling'))+20*(g.kind===2&&has(s,8)))/100)*(helper(s) ? .85 : 1)
+ const stress=(n:number)=>Math.min(100-s.stress,stressCost(s,Math.round(n*[0,1,1.4,1.8,2.2,2.7,3.1][g.tier])+bonus(s,'stress')))
+ const xp=(n:number)=>s.stats[g.i]===maxLevel(s)?0:Math.round(n*g.tier*(g.i===2?1.08:1)*(1+.035*Math.max(0,s.stats[g.i]-4)+.075*Math.max(0,s.stats[g.i]-8))*(1+(bonus(s,'xp')+xpRate(s,g.i))/100))
  const perfect=Math.round(chance*(.15+.1*has(s,20)+.03*(p.perfect||0))),partial=Math.round((100-chance)*.4),critical=Math.max(1,Math.round((100-chance)*(.1-.01*(p.safety||0))))
  const odds=[perfect,chance-perfect,partial,100-chance-partial-critical,critical]
  const min=Math.round(g.min*rate),max=Math.round(g.max*rate)
  const results=odds.map((pct,k)=>{
   const m=[1.5,1,partialRate(g.tier,chance),0,0][k]
-  return {pct,min:Math.round(min*m),max:Math.round(max*m),xp:xp([150,120,75,35,20][k]),stress:stress(tension.gig[k])}
+  return {pct,min:Math.round(min*m),max:Math.round(max*m),xp:xp([150,120,82,48,30][k]),stress:stress(tension.gig[k])}
  })
  const conditional=danger?risk(s,Math.max(1,[0,5,10,12,16,21,26][g.tier]-1.5*(effective(s,0)-1)+injury(s)*4)):0
  const deathRisk=protectedByHeart(s)?0:conditional*critical/100
  const credit=g.tier*(100+20*hasT(s,14)+50*hasT(s,35))
- return {...g,reserved,outfit,silent,cut,spec: specialty(s,g.kind),rental,wound:pain(s,12+3*g.tier),severe:pain(s,Math.min(95,65+10*g.tier)),credit,credGain:Math.floor((s.run.credit+credit)/100),danger,conditional,deathRisk,ap:cost,reason,chance,min,max,results}
+ return {...g,strain,reserved,outfit,silent,cut,spec: specialty(s,g.kind),rental,wound:pain(s,12+3*g.tier),severe:pain(s,Math.min(95,65+10*g.tier)),credit,credGain:Math.floor((s.run.credit+credit)/100),danger,conditional,deathRisk,ap:cost,reason,chance,min,max,results}
 }
 export function yieldPerAP(g,prep=false){
  const value=g.results.reduce((sum,r,i)=>sum+r.pct*(r.min+r.max)/200*(g.tier>=3&&(i===0||i===1&&g.kind===2&&prep)?1.15:1),0)

@@ -9,7 +9,7 @@ export const raids=[
  ['PROJECT: NIGHTFALL',35,180000,['Лаборатория Arasaka · внешняя охрана','Контейнер с прототипом','Ложный сигнал тревоги','Эвакуация через крышу']],
  ['Нулевой маршрут',20,65000,['Проход через блокпост','Подмена грузовика','Погоня по солончаку']],
  ['Тихий этаж',55,290000,['Подземная парковка','Сеть лифтов','Архив совета','Охрана на лестнице','Последний поезд']],
- ['Комната 404',40,145000,['Пустой терминал','Цифровой двойник','Дверь без номера']]
+ ['Комната 404',40,165000,['Пустой терминал','Цифровой двойник','Дверь без номера']]
 ]
 const cases=[
  ['Breaking Point','Стресс на пределе. Смена сорвана.','Клиника предлагает вернуться к работе под наблюдением.','−30 стресса'],
@@ -111,7 +111,7 @@ export function deepScene(s){
  const text=ops?raids[i][3][stage]+'. Срывы '+miss+'/2. Награда '+raids[i][2].toLocaleString('ru-RU')+' €$ и 8 Cred.':enemy?'Враг вернулся. Имплант · '+cyber[n.nem-1]+'. Побед над ним · '+(n.beaten||0)+'. После четвёртой встречи охота закончится.':cases[i][stage+1]+' Награда · '+cases[i][3]+'.'
  const diff=ops?[13,10,16,15][i]+miss:enemy?8+n.nem*2+Math.min(2,n.beaten||0):8+stage*2
  const actions=ops?approaches[stage]:enemy?approaches[n.nem%4]:responses[i].slice(stage*2,stage*2+2)
- const options=actions.map(([title,j])=>({title,j,chance:clamp(61+diplomacy(s,j)+4*(effective(s,j)-diff)+(property(s,1)&&ops&&(j===3||j===2)?8:0)-Math.floor(s.stress/20),5,96),hint:ops?'Провал · −12 HP, +10 HEAT, второй срыв завершит дело':enemy?'Победа · 5000 €$ за ранг. Провал · −12 HP и +10 HEAT':'Провал · −8 HP. Два провала лишат награды'}))
+ const options=actions.map(([title,j])=>({title,j,chance:clamp((ops?61:enemy?63:66)+diplomacy(s,j)+4*(effective(s,j)-diff)+(property(s,1)&&ops&&(j===3||j===2)?8:0)-Math.floor(s.stress/20),5,96),hint:ops?'Провал · −12 HP, +10 HEAT, второй срыв завершит дело':enemy?'Победа · 5000 €$ за ранг. Провал · −12 HP и +10 HEAT':'Провал · −8 HP. Два провала лишат награды'}))
  options.push({title:ops?'Прервать операцию':enemy?'Уйти через посредника':'Закрыть историю',j:-1,chance:100,hint:ops?'AP не вернутся. Повтор через полгода':enemy?'Потеря до 3000 €$, враг станет сильнее':'Без награды, навсегда в этой жизни'})
  return {title,tag,text:(stage?(s.run.encounter.last===1?'Прошлый этап пройден. ':'Срыв на прошлом этапе. '):'')+text,options}
 }
@@ -164,7 +164,7 @@ export function taskForce(s){
  let list=s.city.contacts.map((p,i)=>({...p,i})).filter(p=>p.crew&&!p.lost&&p.busy!==s.age&&p.injured<=s.age)
  if(property(s,6)&&list.length>=4&&s.run.counters.squad!==s.age)list=list.slice(0,Math.ceil(list.length/2))
  const chance=clamp(32+list.length*6+new Set(list.map(p=>roles[p.i])).size*5+Math.floor(s.cred/6),5,93)
- return {list,chance,pay:Math.round((5000+Math.min(s.cred,100)*100)*.7*(property(s,6)?1.2:1)),reason:!property(s,2)?'Нужна база наёмников':list.length<2?'Нужны два свободных бойца':s.run.counters.squad===s.age&&(!property(s,6)||s.run.counters.secondCrew===s.age)?'Уже отправлены':!s.ap?'Нет AP':''}
+ return {list,chance,pay:Math.round((6000+Math.min(s.cred,120)*115)*.7*(property(s,6)?1.2:1)),reason:!property(s,2)?'Нужна база наёмников':list.length<2?'Нужны два свободных бойца':s.run.counters.squad===s.age&&(!property(s,6)||s.run.counters.secondCrew===s.age)?'Уже отправлены':!s.ap?'Нет AP':''}
 }
 export const buyReason=(s,i)=>property(s,i)?'В собственности':s.age<36?'С 18 лет':![s.city.biz[1],s.city.biz[2],s.city.home>=2,s.city.biz.filter(x=>x===3).length>=2,property(s,0),property(s,1),property(s,2)&&property(s,3)][i]?'Не выполнены условия':s.cash<estates[i][1]?'Мало денег':''
 export function project(s,id){

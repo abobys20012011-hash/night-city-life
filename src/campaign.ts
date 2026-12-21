@@ -23,7 +23,7 @@ export const scenes=[
  ['Бесхозный сейф','Дилер предлагает разделить находку. Замок ещё под током.',['Обесточить',2,10],['Вскрыть вручную',0,10],['Взять долю',-1]],
  ['Красная линия','Сигнал проходит прямо в зрительный нерв. До перегрузки пара секунд.',['Изолировать ядро',3,18],['Разомкнуть контур',2,17],['Сжечь буфер',-1]],
  ['Дрон на хвосте','Над улицей гудят винты. Патруль перекрывает квартал.',['Уйти дворами',1,12],['Подменить приказ',4,13],['Сдаться патрулю',-1]]]
-export const odds=(s,i,d)=>i<0?100:clamp(Math.round(61+4*(attr(s)[i]-d)+diplomacy(s,i)-Math.floor(s.stress/20)),5,98)
+export const odds=(s,i,d)=>i<0?100:clamp(Math.round(61+(d<=8?6:d<=12?3:0)+4*(attr(s)[i]-d)+diplomacy(s,i)-Math.floor(s.stress/20)),5,98)
 function encounter(s,k){
  const r=s.run
  r.encounter={id:s.age+'-'+inc(s,'enc'),k,choices:scenes[k].slice(2).map(([label,i,d])=>({label,i,d:d||0,p:odds(s,i,d)}))}
@@ -135,7 +135,7 @@ export function finalPlan(s,i,prepared=false){
  const [title,stat]=routes[i][Number(prepared)]
  const ap=prepared?2:1
  const chance=odds(s,stat,prepared?16:18)
- const fatal=risk(s,55+i*10-(prepared?20:0))
+ const fatal=risk(s,52+i*9-(prepared?24:0))
  return {title,stat,ap,chance,fatal,ready:!!canFinal(s,i)&&s.ap>=ap}
 }
 function operation(s,i,e,prepared){
@@ -185,8 +185,8 @@ export function briefCase(s,i){
  if(stage===3)return null
  const [name,text,a,j,b,k,end]=work.cases[stage],cost=stage?3:2
  const reason=grade(s,i)<=stage?'Нужен ранг '+(stage+1):s.age<36?'С 18 лет':s.run.counters['attemptSpec'+i]===s.age?'Следующая попытка через полгода':s.ap<cost?'Нужно '+cost+' AP':''
- const pay=[3500,13000,36000][stage],stress=stressCost(s,5+stage*2)
- const options=[{label:a,j},{label:b,j:k}].map((o,index)=>({...o,chance:odds(s,o.j,[7,12,17][stage]+index)}))
+ const pay=[4800,16500,45000][stage],stress=stressCost(s,5+stage*2)
+ const options=[{label:a,j},{label:b,j:k}].map((o,index)=>({...o,chance:odds(s,o.j,[7,12,16][stage]+index)}))
  return {stage,name,text,options,cost,reason,pay,stress,end}
 }
 function assignment(s,i,stage,index,e){
@@ -224,7 +224,7 @@ function extra(s,key,e){
   const l=lesson(s,i),j=l.j,p=r.story[i];check(l.ready)
   p.at=s.age;s.ap-=2;s.cash-=l.cost
   const win=roll(s)<odds(s,j,l.difficulty)
-  const xp=s.stats[j]===maxLevel(s)?0:Math.round((win?.39:.15)*need(s.stats[j])*(1+xpRate(s,j)/100)*(p.finish===3?1.2:1))
+  const xp=s.stats[j]===maxLevel(s)?0:Math.round((win?.36:.17)*need(s.stats[j])*(1+xpRate(s,j)/100)*(p.finish===3?1.2:1))
   gain(s,j,xp);p.bond=clamp(p.bond+ties(s,win?10:2))
   if(win){
    flag(s,'mission'+i)

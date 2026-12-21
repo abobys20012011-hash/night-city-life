@@ -53,9 +53,9 @@ export function gigAfter(s:Life,outcome:number,draw:number,dangerous:boolean){
  return names[id]+' · помощь в заказе'
 }
 export const homes=['Квартира','Апартаменты','Пентхаус','Бункер']
-export const prices=[7500,26000,68000,125000]
+export const prices=[8500,28500,72000,125000]
 export const firms=['Клуб','Клиника','Дата-центр','Промышленный цех']
-export const baseCost=[12000,22000,35000,50000]
+export const baseCost=[15000,27000,43000,62000]
 const revenues=[[0,900,2200,6200],[0,1400,3650,10800],[0,2050,5400,15900],[0,2600,7600,21600]]
 const wages=[0,350,550,900]
 export function ledger(s:Life){
@@ -64,7 +64,7 @@ export function ledger(s:Life){
  const upkeep=900*property(s,3)+(c.car?100:0)+c.staff.reduce((v,x,i)=>v+x*wages[c.biz[i]],0)
  // A cut of managed revenue only, waived on festival days.
  const managers=c.staff.filter(Boolean).length
- const commission=news(s)===4||s.run.counters.audit===s.age?0:Math.max(0,managers-1)*(property(s,3)?5:11)
+ const commission=news(s)===4||s.run.counters.audit===s.age?0:Math.max(0,managers-1)*(property(s,3)?5:14)
  const lines=c.biz.map((level,i)=>{
   const disrupted=level>0&&((Math.imul(s.seed+17*i,2654435761)^Math.imul(s.age,1597334677))>>>0)%100<Math.max(2,danger[c.place]*3+heat(s)*2-(c.home===3?8:0))
   const staffed=c.staff[i]||c.managed[i]===s.age
@@ -76,8 +76,8 @@ export function ledger(s:Life){
  let bill=0,total=0
  managed.forEach((v,i)=>{
   total+=v.gross
-  const proposed=Math.round(total*i*(commission?(property(s,3)?5:11):0)/100)
-  const extra=Math.min(proposed-bill,Math.floor(Math.max(0,v.gross-v.wage)*.65))
+  const proposed=Math.round(total*i*(commission?(property(s,3)?5:14):0)/100)
+  const extra=Math.min(proposed-bill,Math.floor(Math.max(0,v.gross-v.wage)*.75))
   bill+=extra;v.gross-=extra
  })
  return {rent,commission,commissionPaid:bill,upkeep,lines,profit:Math.round(lines.reduce((v,x)=>v+x.gross,0)+Math.max(0,lines.reduce((v,x)=>v+x.gross,0)-upkeep)*(.15*hasT(s,51)+.3*hasT(s,54)+.1*hasT(s,56))),comfort:c.home<0?0:[1,4,8,10][c.home]+2*(s.perks.home||0)}
@@ -130,7 +130,7 @@ export function deals(s:Life){
   add('go'+i,name,w=>{w.place=i;w.travelAt=s.age;w.heat=clamp(w.heat-5)},{
    fee:c.car?0:fee,ap:c.car&&c.travelAt!==s.age?0:1,reason:i===place?'Ты здесь':s.age<26?'С 13 лет':'',info:factions[owners[i]]+' · риск '+danger[i]+'/4 · HEAT −5'})
  })
- add('local',local[place],w=>{rep(w,f,8);w.localAt=s.age},{reason:teen||(c.localAt===s.age?'Уже выполнено':c.rep[f]<=-40?'Нужна репутация выше −40':''),pay:530+danger[place]*105,stress:Math.round((4+danger[place]*2)*.6),i:[2,4,3,0,2,3,2,1][place],xp:120,info:factions[f]+' +'+repGain(s,f,8)+' · раз за ход'})
+ add('local',local[place],w=>{rep(w,f,8);w.localAt=s.age},{reason:teen||(c.localAt===s.age?'Уже выполнено':c.rep[f]<=-40?'Нужна репутация выше −40':''),pay:740+danger[place]*125,stress:Math.round((4+danger[place]*2)*.6),i:[2,4,3,0,2,3,2,1][place],xp:145,info:factions[f]+' +'+repGain(s,f,8)+' · раз за ход'})
  factions.forEach((name,i)=>{
   const change=i>=4&&i<=11?8:i>=12&&i<=14?-10:0
   add('rep'+i,name,w=>{rep(w,i,12);w.heat=clamp(w.heat+change);if(change>0)rep(w,12,-5)},{
@@ -141,11 +141,12 @@ export function deals(s:Life){
  industries.forEach((name,i)=>{
   const r=rank(s,i),risky=i===2||i===8||i===10,h=risky?(news(s)===3?25:15):0
   const dept=company(s,i),reliable=!risky&&c.rep[dept]>=50
-  const seniority=r===3?Math.max(0,Math.min(64,c.shifts[i]-16))*285:0
-  const skill=r===3?Math.max(0,s.stats[stats[i]]-8)*780:0
-  const pay=Math.round(([1450,3050,6500,11500][r]+i*25+seniority+skill)*(1+.1*(s.perks.salary||0)+.25*hasT(s,51))*((s.run.counters['premium'+i]||0)>c.shifts[i]?1.1:1)*(risky?1.3:reliable?1.1:1)*(news(s)===2?.8:1))
+  const seniority=r===3?Math.max(0,Math.min(64,c.shifts[i]-16))*225:0
+  const skill=r===3?Math.max(0,s.stats[stats[i]]-8)*870:0
+  const rate=Math.round(([1650,3350,6750,11200][r]+i*25+seniority+skill)*(1+.1*(s.perks.salary||0)+.25*hasT(s,51))*(risky?1.3:reliable?1.1:1)*(news(s)===2?.8:1))
+  const pay=(s.run.counters['premium'+i]||0)>c.shifts[i]?Math.round(rate*1.1):rate
   add('job'+i,jobs[i][r],w=>{w.career=i;w.shifts[i]++;w.shiftAt=s.age;w.heat=clamp(w.heat+h);rep(w,dept,4)},{
-   ap:2,pay,i:stats[i],xp:[180,245,345,480][r],stress:risky?10:6,reason:adult||(i===10&&place!==6?'Смена только в Догтауне':blockedUntil(s,i)>s.age?'Повторный найм через '+(blockedUntil(s,i)-s.age)*6+' мес.':c.shiftAt===s.age?'Смена уже прошла':c.rep[dept]<=-40?'Работодатель отказал':''),
+   ap:2,pay,i:stats[i],xp:[205,265,350,455][r],stress:risky?9:6,reason:adult||(i===10&&place!==6?'Смена только в Догтауне':blockedUntil(s,i)>s.age?'Повторный найм через '+(blockedUntil(s,i)-s.age)*6+' мес.':c.shiftAt===s.age?'Смена уже прошла':c.rep[dept]<=-40?'Работодатель отказал':''),
    info:industries[i]+(reliable?' · репутация +10% к ставке':'')+(r===3?' · за стаж и навык +'+(seniority+skill)+' €$ к ставке':'')+' · '+factions[dept]+' +'+repGain(s,dept,4)+(h?' · HEAT +'+h:'')})
  })
  c.contacts.forEach((p,i)=>{
@@ -161,7 +162,7 @@ export function deals(s:Life){
   if(!p.crew)add('hire'+i,'Нанять · '+names[i],w=>{w.contacts[i].crew=true;meet(w,[0,0,8,12])},{fee:450+i*40,reason:teen||blocked||(trust<30?'Нужно 30 доверия':team(s).length>=capacity(s)?'Команда заполнена':''),info:roles[i]+' · открывает совместные и отдельные заказы'})
   if(p.crew){
    add('leave'+i,'Расстаться с бойцом · '+names[i],w=>{w.contacts[i].crew=false;if(w.partner===i)w.partner=-1},{reason:blocked,info:'Освободить место в команде'})
-   add('solo'+i,'Поручение · '+names[i],w=>{const n=w.contacts[i];n.busy=s.age;n.runs++;meet(w,[0,3,8,3]);if(w.partner===i)w.partner=-1},{reason:blocked,info:'Самостоятельное задание · до следующего хода',pay:620+respect*6+Math.min(1200,p.runs*65)})
+   add('solo'+i,'Поручение · '+names[i],w=>{const n=w.contacts[i];n.busy=s.age;n.runs++;meet(w,[0,3,8,3]);if(w.partner===i)w.partner=-1},{reason:blocked,info:'Самостоятельное задание · до следующего хода',pay:750+respect*8+Math.min(1850,p.runs*85)})
   }
   if(c.spouse<0)add('marry'+i,'Брак · '+names[i],w=>{w.spouse=i;meet(w,[10,10,10,10])},{reason:adult||blocked||(love<70||trust<60?'Нужно 70 симпатии и 60 доверия':''),fee:500,info:'Семейные расходы 500 €$ за ход'})
  })
@@ -169,7 +170,7 @@ export function deals(s:Life){
   add('divorce','Развод',w=>{w.contacts[w.spouse].bond[0]=10;w.spouse=-1},{info:'Дети остаются в семье. Расходы на них сохранятся.'})
   if(c.kids.length<3)add('child','Пополнение в семье',w=>w.kids.push({born:s.age,parent:w.spouse,study:0}),{reason:c.kids.some(k=>k.born===s.age)?'Уже было пополнение в этом ходу':'',info:'До 18 лет +300 €$ расходов за ход · +2 к максимуму Humanity'})
  }
- c.kids.forEach((k,i)=>add('study'+i,'Обучение · '+childNames[i],w=>w.kids[i].study++,{fee:200,reason:s.age-k.born>=36?'Обучение завершено':s.age-k.born<8?'С 4 лет':'',info:'Образование +1 · совместное занятие снимает стресс',stress:-5}))
+ c.kids.forEach((k,i)=>add('study'+i,'Обучение · '+childNames[i],w=>w.kids[i].study++,{fee:150,reason:s.age-k.born>=36?'Обучение завершено':s.age-k.born<8?'С 4 лет':'',info:'Образование +1 · совместное занятие снимает стресс',stress:-7}))
  homes.forEach((name,i)=>add('home'+i,name,w=>{w.home=i},{fee:Math.max(0,prices[i]-(prices[c.home]||0)),reason:adult||(i<=c.home?'Уже куплено или улучшено':''),info:'Без аренды · стресс −'+[1,4,8,10][i]+' за ход'+(i===3?' · защита бизнеса':'')}))
  add('car','Городской электрокар',w=>{w.car=true},{fee:4900,reason:adult||(c.car?'Уже куплено':''),info:'Первая поездка за ход без AP. Проезд бесплатный, обслуживание 100 €$ за ход.'})
  if(c.staff.filter(Boolean).length>1){
@@ -192,10 +193,11 @@ export function deals(s:Life){
  })
  return all
 }
+export const grace=(c,p)=>p.crew||p===c.contacts[c.spouse]?12:8
 export function advanceCity(s:Life){
  const c=s.city
  const pressure=heat(s)>=3&&c.rep[12]<60?1:0
- for(const p of c.contacts)if(p.last&&s.age+1-p.last>8&&!p.lost)p.bond=p.bond.map(v=>clamp(v-2))
+ for(const p of c.contacts)if(p.last&&s.age+1-p.last>grace(c,p)&&!p.lost)p.bond=p.bond.map(v=>clamp(v-2))
  c.heat=clamp(c.heat-5)
  return pressure
 }

@@ -32,7 +32,8 @@ export const gear=Object.fromEntries(implant.map((g,j)=>{
  if(k===52)g.z=11
  const i=k===51?3:[5,21,41,42,43,47,52].includes(k)?0:1
  const n=({2:2,4:4,5:4,17:1,21:3,27:1,28:2,41:1,42:2,43:3,46:2,47:1,50:6,51:5,52:8})[k]||0
- return [g.id,{...g,i,n}]
+ const price=({CY09:365000,CY10:690000,CY15:595000,CY20:420000,CY31:345000,CY39:640000,CY45:480000,CY50:1450000,CY53:1550000})[g.id]??g.price
+ return [g.id,{...g,price,previousPrice:g.price,i,n}]
 }))
 export const group=k=>gear[k].z===11?7:gear[k].z
 export const limitFor=z=>z===7?2:slots[z]
@@ -80,7 +81,7 @@ export function plan(s     ,id       ){
  if(action!=='remove')on.push(id)
  const next=metrics(s,on)
  const blocked=next.used>next.limit&&next.used-next.limit>metrics(s).used-metrics(s).limit?'Не хватает вместимости':''
- const base=Math.min(100,2*Number(grade(s,2)>0)+3*property(s,0)+[86,95,98,83,93][g.d]+natural(s,2)+Math.floor(s.genes[1]/20)-g.grade*2+(s.run.flags.includes("mission11")?3:0)+2*(s.perks.install||0))
+ const base=Math.min(100,2*Number(grade(s,2)>0)+3*property(s,0)+[89,96,98,84,94][g.d]+natural(s,2)+Math.floor(s.genes[1]/20)-g.grade*2+(s.run.flags.includes("mission11")?3:0)+2*(s.perks.install||0))
  const chance=id==='CY55'?100:Math.round(100-(100-base)*(hasT(s,53)?.85:1))
  const locked=({CY51:'Операции · Сердце сети',CY52:'Победи Project Leviathan',CY54:'Проект бессмертия',CY10:!earned(s,'B12')&&!earned(s,'canto')?'Победи The Blackwall Hunter или получи схему Canto в операциях':'',CY50:!earned(s,'B11')?'Победи Project Nemesis':'',CY53:!earned(s,'B08')&&!earned(s,'NO05')?'Победи Kurt Hansen или выполни амбицию NO05':''})[id]
  const reason=action==='buy'?locked||access(s,g.d)||(s.cash<g.price?'Не хватает денег':''):!s.ap?'Нет AP':action==='remove'?blocked:blocked||(s.hp<=25?'Сначала восстанови HP':'')
@@ -99,7 +100,7 @@ export const stages=['Стабильность','Напряжение','Нест
 export function psyche(s     ,on=s.chrome.on){
  const m=metrics(s,on)
  const stage=s.chrome.locked?5:[80,60,40,20,5,0].findIndex(x=>100*m.human>=x*m.max)
- return {stage,name:stages[stage],risk:Math.min(100,[0,2,8,18,35,65][stage]*(hasT(s,36)?.5:1)*(set({...s,chrome:{...s.chrome,on}},5)?1.25:1)),combat:[0,0,5,15,30,60][stage],penalty:[0,0,1,1,2,2][stage]}
+ return {stage,name:stages[stage],risk:Math.min(100,[0,1,6,16,34,65][stage]*(hasT(s,36)?.5:1)*(set({...s,chrome:{...s.chrome,on}},5)?1.25:1)),combat:[0,0,5,15,30,60][stage],penalty:[0,0,1,1,2,2][stage]}
 }
 
 export const protectedByHeart=(s     )=>!!rescue(s)

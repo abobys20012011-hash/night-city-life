@@ -14,7 +14,7 @@ const run=(s,id)=>dispatch(s,{type:'city',id})
 test('one manager is free, festival, holding, and review only affect that turn',()=>{
  const a=fixture();a.city.biz.fill(3)
  a.city.staff[0]=1;assert.equal(ledger(a).commission,0)
- a.city.staff.fill(1);assert.equal(ledger(a).commission,33)
+ a.city.staff.fill(1);assert.equal(ledger(a).commission,42)
  a.run.flags.push('estate3');assert.equal(ledger(a).commission,15)
  const b=run(a,'audit')
  assert.equal(ledger(a).commission,15);assert.equal(ledger(b).commission,0)

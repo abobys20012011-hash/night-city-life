@@ -55,7 +55,7 @@ export function scene(s){
  const diff=hard?11:type==='intro'?5:7+n*2
  const options=[]
  const add=(title,j,hint,mode='work',bonus=0)=>{
-  const chance=j<0?100:clamp(62+4*(attr(s)[j]-diff)+bonus+diplomacy(s,j)-Math.floor(s.stress/20),12,96)
+  const chance=j<0?100:clamp(62+(hard?4:type==="intro"?8:5)+4*(attr(s)[j]-diff)+bonus+diplomacy(s,j)-Math.floor(s.stress/20),12,96)
   options.push({title,j,hint,mode,chance})
  }
  let text=threads[i][n]

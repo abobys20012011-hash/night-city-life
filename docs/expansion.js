@@ -107,7 +107,7 @@ export function required(s){
  ${hidden?'<p>Физический иммунитет · Q05 пробивает защиту на 4 действия</p>':line('Противник',b.left+' / '+b.top)+'<progress value="'+b.left+'" max="'+b.top+'"></progress>'}
  ${b.deal?'':`<div class="bossMove ${skill.wait?'':'now'}"><b>${skill.name} · ${skill.wait?'ход '+(b.round+skill.wait):'СЕЙЧАС'}</b>
  <small>+${skill.bonus}% к силе удара${skill.cost?' · при попадании '+skill.cost:''}</small>
- <span>Ответ · ${skill.hint}</span><small>${!skill.wait&&!choices.some(v=>v.responds&&!v.lock)?'Ответ недоступен. Блок всё ещё снижает урон.':'Ответ отменяет усиление и потерю сил или RAM от приёма. Сила удара −30%.'}${y.nextGate&&!hidden?' Следующая фаза при '+y.nextGate+'% HP.':''}</small></div>`}
+ <span>Ответ · ${skill.hint}</span><small>${!skill.wait&&!choices.some(v=>v.responds&&!v.lock)?'Ответ недоступен. Блок всё ещё снижает урон.':'Ответ отменяет усиление и потерю сил или RAM от приёма. Сила удара −35%.'}${y.nextGate&&!hidden?' Следующая фаза при '+y.nextGate+'% HP.':''}</small></div>`}
  <div class="telegraph">${y.digital?'Сетевой удар':'Физическая атака'} ${hidden?'':'· сила '+Math.round(raw.raw)} ${y.warning}<small>${warn(s,b.i)}${b.mute?' · Подавление активно':''}</small></div>
  ${hidden||b.deal?'':'<div class="duelForecast"><span>Попадание врага <b>'+raw.chance+'%</b></span><span>Без ответа <b>'+raw.min+'…'+raw.max+' HP</b></span><span>С блоком <b>'+guard.min+'…'+guard.max+' HP</b></span></div><small>Защита врага · броня '+y.armor+' · сеть '+y.res+' · твоя '+(y.digital?'цифровая защита ':'броня ')+raw.armor+'</small>'}
  <div class="meters">${[['HP',b.hp,b.max],['Силы',b.st,x.st],['RAM',b.ram,x.ram]].map(([name,v,m])=>`<div>${name} <b>${v}/${m}</b><progress max="${m}" value="${v}"></progress></div>`).join('')}</div>
@@ -154,8 +154,16 @@ function legacy(s,key,branch){
    const info=!s.end&&!won&&!met&&progress&&!hidden?'<br>'+progress.map(n=>n.toLocaleString('ru-RU')).join(' / ')+'<progress max="'+progress[1]+'" value="'+Math.min(...progress)+'"></progress>':''
    return line((won?'✓ ':met?'◆ ':'')+(hidden?'Секрет '+(i-27):name)+'<small>'+(hidden?clues[i-28]:desc)+info+'</small>',v+' LP')
   })
+  const close=status.flatMap(({met,progress},i)=>{
+   if(s.end||i>=28||met||l.won.has(i)||!progress||!progress[0])return []
+   const [now,target]=progress
+   return [{i,ratio:now/target,left:target-now}]
+  }).sort((a,b)=>b.ratio-a.ratio||a.i-b.i).slice(0,3)
+  const near=close.length?card('Ближайшие достижения',close.map(({i,left})=>
+   '<div class="nextAward"><span>'+badges[i][0]+'</span><b>'+badges[i][1]+' LP</b><small>'+badges[i][2]+' · осталось '+left.toLocaleString('ru-RU')+'</small><progress max="1" value="'+status[i].progress[0]/status[i].progress[1]+'"></progress></div>'
+  ).join('')):''
   const group=(a,b,title)=>card(title+' · '+entries.slice(a,b).filter((_,j)=>l.won.has(a+j)).length+'/'+(b-a),entries.slice(a,b).join(''))
-  return hero+'<p>◆ Условие выполнено сейчас. Награда за первое открытие начисляется в финале с учётом множителей жизни.</p>'+group(0,28,'Достижения')+group(28,32,'Секреты')+card('Судьбы · '+l.seen.size+'/'+endings.length,endings.map(([n,v],i)=>line(l.seen.has(i)?n:'???',l.seen.has(i)?v+' LP':'—')).join(''))+card('Открытия',p.keys.map(k=>/^T\d+$/.test(k)?talent[+k.slice(1)]?.[0]||k:bosses.find(b=>b.id===k)?.name||goals[k]?.[0]||(k==='canto'?'Схема Canto':k)).join(' · ')||'Пока нет')
+  return hero+near+'<p>◆ Условие выполнено сейчас. Награда за первое открытие начисляется в финале с учётом множителей жизни.</p>'+group(0,28,'Достижения')+group(28,32,'Секреты')+card('Судьбы · '+l.seen.size+'/'+endings.length,endings.map(([n,v],i)=>line(l.seen.has(i)?n:'???',l.seen.has(i)?v+' LP':'—')).join(''))+card('Открытия',p.keys.map(k=>/^T\d+$/.test(k)?talent[+k.slice(1)]?.[0]||k:bosses.find(b=>b.id===k)?.name||goals[k]?.[0]||(k==='canto'?'Схема Canto':k)).join(' · ')||'Пока нет')
  }
  const n=t.cap||0,price=nodes.cap.cost[n]
  const capacity=card(nodes.cap.name+' · '+n+'/'+nodes.cap.cost.length,

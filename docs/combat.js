@@ -32,7 +32,7 @@ export function enter(s,i,final=false){
  const top=mirror?Math.max(900,Math.round(2.1*x.hp)):g.hp
  s.ap--
  s.run.battle={i,final,top,left:top,max:x.hp,hp:Math.max(1,Math.round(s.hp*x.hp/ceiling(s))),ram:x.ram,st:Math.round(x.st*(s.hp<=25?.65:s.hp<=55?.85:1)),
-  stats:mirror?[x.R,x.I,x.armor,x.res]:g.stats,power:mirror?Math.max(72,Math.round(.85*Math.max(x.a,deck(s)?x.n:0))):g.power,round:1,cd:{},os:0,active:0,blind:false,jam:false,shield:false,fire:0,breach:0,bio:false,used:false,
+  stats:mirror?[x.R,x.I,x.armor,x.res]:g.stats,power:mirror?Math.max(72,Math.round(.78*Math.min(170,Math.max(x.a,deck(s)?x.n:0)))):g.power,round:1,cd:{},os:0,active:0,blind:false,jam:false,shield:false,fire:0,breach:0,bio:false,used:false,
   last:'',mute:0,deal:false,asked:false,history:[]}
 }
 // Name, cadence, power increase, response, consequence of an uncountered hit.
@@ -82,8 +82,8 @@ export function intent(s){
 }
 const active={1:[2,5,20,10],2:[2,5,30,15],3:[3,6,35,0],4:[3,5,45,20],5:[3,6,40,0],50:[3,6,55,20],37:[0,5],33:[0,5],21:[0,3],22:[0,3],23:[0,3],24:[0,4]}
 export const techniques={
- 'weapon/melee':{id:'counter',name:'Контрудар',st:15,factor:1.55,aim:8,desc:'После защиты · входящий физический урон −30%'},
- 'weapon/standard':{id:'suppress',name:'Подавление',st:20,factor:.9,aim:10,desc:'При попадании входящий физический урон −35%'},
+ 'weapon/melee':{id:'counter',name:'Контрудар',st:15,factor:1.72,aim:8,desc:'После защиты · входящий физический урон −30%'},
+ 'weapon/standard':{id:'suppress',name:'Подавление',st:20,factor:1.04,aim:10,desc:'При попадании входящий физический урон −35%'},
  'weapon/precision':{id:'pierce',name:'Бронебойный',st:25,factor:1.35,aim:-5,desc:'Игнорирует 55 брони · крит +10 п.п.'}
 }
 const technique=s=>techniques[eq[s.run.slots.primary]?.[2]]
@@ -97,7 +97,7 @@ function strikeStats(s,id,x,y,digital=false,k=0){
   const pierce=!digital&&b.round===1&&master(s,0)
   const armor=digital?y.res:Math.max(0,y.armor-(pierce?25:0)-(master(s,0)&&!s.chrome.on.length&&y.armor>=80?45:0)-(id==='pierce'?55:0))
   const t=technique(s)
-  const aim=id==='power'?-12:t?.id===id?t.aim:0
+  const aim=id==='power'?-13:t?.id===id?t.aim:0
   const chance=clamp(80+2*(stat-enemy)+x.acc-y.penalty+aim,10,98)
   const critRate=clamp(5+stat/2+x.crit+(id==='pierce'?10:0),5,45)
   return {chance,critRate,armor,mult,repeat}
@@ -114,13 +114,13 @@ export function forecastStrike(s,id,x=profile(s),y=intent(s)){
 function counterStats(s,x,y,factor,id){
  const b=s.run.battle
  const countered=countersMove(b,y.special,id)
- const raw=y.raw*(y.special.wait?1:countered?.7:1+y.special.bonus/100)
+ const raw=y.raw*(y.special.wait?1:countered?.65:1+y.special.bonus/100)
  if(b.blind)factor*=.6
  if(b.shield)factor*=.5
  if(!y.digital&&b.jam)factor*=.55
  if(b.os&&b.active===3)factor*=.85
  if(b.os&&b.active===5&&!y.digital)factor*=.65
- const retaliation=countered&&(id==='block'||id==='dodge')?Math.max(1,Math.round(.5*x.a*100/(100+y.armor))):0
+ const retaliation=countered&&(id==='block'||id==='dodge')?Math.max(1,Math.round(.6*x.a*100/(100+y.armor))):0
  const chance=clamp(80+2*(y.digital?y.int-x.I:y.ref-x.R),10,98)
  const armor=y.digital?x.res:x.armor+30*(has(s,40)&&b.hp<=.25*b.max)
  return {chance,armor,factor,raw,countered,retaliation}
@@ -149,8 +149,8 @@ export function moves(s){
  strike('power','Мощный',grade(s,0)>=2?20:25,'×1,65 урона')
  const t=technique(s)
  if(t)strike(t.id,t.name,t.st,t.desc,t.id==='counter'&&b.last!=='block'?'Сначала выбери защиту':'')
- add('block','Защита',0,0,'','−60% урона · +25 сил')
- add('dodge','Уклонение · '+Math.round(dodge)+'%',15)
+ add('block','Защита',0,0,'','−60% урона · +30 сил')
+ add('dodge','Уклонение · '+Math.round(dodge)+'%',12)
  if(s.run.slots.secondary){
   const slots=s.run.slots
   const other=profile({...s,run:{...s.run,slots:{...slots,primary:slots.secondary,secondary:slots.primary}}})
@@ -213,7 +213,7 @@ export function fight(s,id,e){
  if(id==='leave'&&roll(s)<m.flee){sync();r.battle=null;r.msg='Уход из боя · без награды';return}
  if(id==='counter'&&!y.digital)incoming=.7
  if(id==='swap'){incoming=.7;const w=r.slots.primary;r.slots.primary=r.slots.secondary;if(w)r.slots.secondary=w;else delete r.slots.secondary}
- if(id==='block'){incoming=.4;b.st=Math.min(x.st,b.st+25)}
+ if(id==='block'){incoming=.4;b.st=Math.min(x.st,b.st+30)}
  if(id==='dodge'){evaded=roll(s)<m.dodge;incoming=.8}
  if(id==='kit'){med();r.kit=false;b.used=true}
  for(const key in b.cd)b.cd[key]=Math.max(0,b.cd[key]-1)

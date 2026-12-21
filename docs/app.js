@@ -20,7 +20,7 @@ import {repeatShift,sections,bulletin,cityView,cityDialog} from './city-ui.js'
 import {showDecks,cyber,cyberClick,resetCyber} from './cyber.js'
 import {plan,metrics,gear,mod,psyche,protectedByHeart} from './chrome.js'
 import {gigs} from './gigs.js'
-import {ageRisk,offer,injury,ceiling,heal,clinicFee} from './engine.js'
+import {stressPenalty,ageRisk,offer,injury,ceiling,heal,clinicFee} from './engine.js'
 import {stories,kinds} from './ru.js'
 import {showScan} from './scan.js'
 import {tension,paths,families,traits,actions,economy,attributes,limits} from './content.js'
@@ -185,9 +185,9 @@ function health(){
  const fee=clinicFee(s)
  return `<article class="care"><div class="row"><h3>${wounds[injury(s)]}</h3><b>${s.hp} / ${ceiling(s)} HP</b></div>
  <progress max="${ceiling(s)}" value="${s.hp}"></progress>
- <small>Шанс успеха −${[0,3,8,15][injury(s)]} п.п. из-за травмы${s.stress>=80?' и −'+(5-2*(s.perks.focus||0))+' п.п. из-за стресса':''}.</small>
+ <small>Шанс успеха −${[0,3,8,15][injury(s)]} п.п. из-за травмы${s.stress>=80?' и −'+stressPenalty(s)+' п.п. из-за стресса':''}.</small>
  ${s.scar?'<p>Постоянная травма · максимум HP снижен до 90.</p>':''}
- ${fee?`<p>Отдых вернёт ${heal(s,15)} HP за 1 AP. В конце хода восстановится ${heal(s,5+5*(s.ap-banking(s))+5*ownsEstate(s,4))} HP, если оставить текущие AP.</p>
+ ${fee?`<p>Отдых вернёт ${preview(s,'rest').hpChange} HP за 1 AP. В конце хода восстановится ${heal(s,5+5*(s.ap-banking(s))+5*ownsEstate(s,4))} HP, если оставить текущие AP.</p>
  ${s.cash>=fee&&s.ap?btn('clinic','Клиника · 1 AP · '+money(fee),'prepare'):'<small>Клиника требует 1 AP и '+money(fee)+'.</small>'}`:''}</article>`
 }
 const outcomes=['Идеально','Успех','Частично','Провал','Катастрофа']
@@ -280,7 +280,7 @@ function life(){
  return `<div class="columns life"><aside>${turn}${repeatShift(s)}${fast(s)}${s.run.migration.length?'<details><summary>Перенос имплантов</summary>'+s.run.migration.join('<br>')+'</details>':''}${alertCity(s)}${bulletin(s)}${injury(s)||s.scar||s.stress>=80?health():''}<article aria-live="polite"><h3>Последнее событие</h3>${entry(s.log[0])}</article></aside>
  <section><h3>Занятия</h3><div class="tasks">${Object.keys(actions).map(id=>{
  const e=preview(s,id)
- return `<button data-do="act-${id}" ${e.reason?'disabled':''}><span>${t[id]}<small>${effect(e,id)||t[e.reason]}</small></span><em>${e.reason==='age'?'С '+e.a+' лет':e.reason?t[e.reason]:blocks(1)}</em></button>`
+ return `<button data-do="act-${id}" ${e.reason?'disabled':''}><span>${t[id]}<small>${effect(e,id)||t[e.reason]}${e.catchup&&e.xp?' · бонус за отставание +'+e.catchup+'%':''}</small></span><em>${e.reason==='age'?'С '+e.a+' лет':e.reason?t[e.reason]:blocks(1)}</em></button>`
  }).join('')}</div>${routines(s)}</section></div>`
 }
 function entry(e){return '<div class="entry">'+age(e.age)+' · '+title(e)+'<small>'+effect(e,e.id)+'</small></div>'}
@@ -304,7 +304,7 @@ function render(top=true,scan=false){
 function navigation(){return `<nav>${['life','char','cyber','gigs','more'].map(k=>btn(k,k.toUpperCase(),(tab===k||k==='more'&&!['life','char','cyber','gigs'].includes(tab))?'active':'')).join('')}${btn('turn','+6 мес.','quick')}</nav>`}
 function draw(top,scan){
  stopScan?.()
- status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v0.9.8'
+ status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v0.9.9'
  if(top)scrollTo(0,0)
  if(!s){
   if(denied||broken){main.innerHTML='<h2>Сохранение недоступно</h2><p>Проверь доступ к хранилищу браузера. Данные не перезаписаны.</p>'+btn('settings','Сохранения');return}
@@ -421,7 +421,7 @@ document.onclick=e=>{
  if(key==='disconnect')return commit(dispatch(s,{type:'disconnect'}))
  if(key==='override')return popup('Точка невозврата','<p>Даже снятие всего хрома больше не вернёт контроль. Риск гибели до 3,25% за ход. Это решение необратимо в этой жизни.</p>'+btn('lock','Подтвердить обход','red')+btn('close','Назад'))
  if(key==='lock')return commit(dispatch(s,{type:'override'}))
- if(key==='settings')return popup('Настройки',`${soundPanel()}<p>Версия 0.9.8 · Сохранение только в этом браузере. Очистка данных и выход из приватного режима могут удалить прогресс.</p>${s?btn('export','Экспорт JSON'):''}${original?btn('raw','Экспорт до обновления'):''}${denied?'':btn('import','Импорт JSON')}${backup?btn('backup','Вернуть резервную копию'):''}${s?btn('new','Новая жизнь'):''}<p>AP — очки действий. XP — опыт атрибута. Зарплата и стресс пока тестовые. Переносимость снижает нагрузку, совместимость повышает шанс установки. Лимиты TECH и COOL учитывают таланты без бонусов хрома.</p>`)
+ if(key==='settings')return popup('Настройки',`${soundPanel()}<p>Версия 0.9.9 · Сохранение только в этом браузере. Очистка данных и выход из приватного режима могут удалить прогресс.</p>${s?btn('export','Экспорт JSON'):''}${original?btn('raw','Экспорт до обновления'):''}${denied?'':btn('import','Импорт JSON')}${backup?btn('backup','Вернуть резервную копию'):''}${s?btn('new','Новая жизнь'):''}<p>AP — очки действий. XP — опыт атрибута. С 80 стресса штраф к гигам растёт каждые 5 пунктов. С 18 лет тренировка отстающих атрибутов даёт до +25% XP. Переносимость снижает нагрузку, совместимость повышает шанс установки. Лимиты TECH и COOL учитывают таланты без бонусов хрома.</p>`)
  if(key==='new')return popup('Начать заново?',`<p>Legacy сохраняется. За прерванную жизнь LP не начисляются. При создании нового персонажа текущая жизнь перейдёт в резервную копию и заменит предыдущий резерв. Экспортируй важные сохранения заранее.</p>${btn('choose','Выбрать путь','primary')}`)
  if(key==='choose'){modal.close();scrollTo(0,0);return choose()}
  if(key==='replay')return render(true,true)
@@ -436,6 +436,10 @@ document.onclick=e=>{
  if(key.startsWith('mate:'))return commit(dispatch(s,{type:'mate',index:Number(key.slice(5))}),false,false,true)
  if(key==='decks'){showDecks();tab='cyber';modal.close();return render()}
  if(key==='more')return popup('Разделы',menu(sections)+exitChoices(s))
+ if(key==='districtGigs'){
+  kind=s.city.place%4;tier=0;available=false;gigTag='';tab='gigs'
+  modal.close();play('tab');return render()
+ }
  if(key.startsWith('deal:'))return cityDialog(s,key.slice(5),popup,btn)
  if(key.startsWith('do:'))return commit(dispatch(s,{type:'city',id:key.slice(3)}))
  if(['life','char','cyber','gigs',...Object.keys(sections)].includes(key)){if(tab!==key)play('tab');modal.close();tab=key;return render()}

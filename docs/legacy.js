@@ -80,7 +80,7 @@ function facts(s     ){
   return outcome&&p.visits>0?[{id:Number(key),outcome}]:[]
  })
  const personalityIds=earnedTraits.flatMap((_,i)=>trait(s,i)?[i]:[])
- return {discoveries:['quiet','barghestPass','duel4Win','firstChief','raidPaid0','raidPaid1','raidPaid2','raidPaid3'].filter(k=>r.flags.includes(k)),finalRewards:true,personalityIds,voices,expandedAwards:true,masters:[0,1,2,3,4].filter(i=>chapters(s,i)===3),saved100k:pendingBadge(s,8),woreFive:pendingBadge(s,9),trial:trial(s),titles:handles(s),favorite:Object.keys(r.counters).filter(k=>/^useEQ[0-9]+$/.test(k)).sort((a,b)=>r.counters[b]-r.counters[a])[0]?.slice(3)||"",economy:14,challenge:challengeMet(s),mirrorRepeat:s.legacy.archive.some(v=>v.winsB.includes('B15')),earned:s.totals.earned,careerTotal:c.shifts.reduce((v,n)=>v+n,0),friends:c.contacts.filter(p=>!p.lost&&p.bond[1]>=75).length+Object.values(r.story).filter(p=>!p.dead&&p.bond>=75).length,tiers:r.tiers,goal,winsB:r.wins,events:r.flags.filter(x=>/^(END_|final|cycleEnd)/.test(x)),born:hasT(s,35),id:identity(s),name:s.name,path:s.path,seed:s.seed,end:s.end,age:s.age,cred:s.cred,jobs:s.totals.jobs,wins:s.totals.wins,
+ return {balance99:true,discoveries:['quiet','barghestPass','duel4Win','firstChief','raidPaid0','raidPaid1','raidPaid2','raidPaid3'].filter(k=>r.flags.includes(k)),finalRewards:true,personalityIds,voices,expandedAwards:true,masters:[0,1,2,3,4].filter(i=>chapters(s,i)===3),saved100k:pendingBadge(s,8),woreFive:pendingBadge(s,9),trial:trial(s),titles:handles(s),favorite:Object.keys(r.counters).filter(k=>/^useEQ[0-9]+$/.test(k)).sort((a,b)=>r.counters[b]-r.counters[a])[0]?.slice(3)||"",economy:14,challenge:challengeMet(s),mirrorRepeat:s.legacy.archive.some(v=>v.winsB.includes('B15')),earned:s.totals.earned,careerTotal:c.shifts.reduce((v,n)=>v+n,0),friends:c.contacts.filter(p=>!p.lost&&p.bond[1]>=75).length+Object.values(r.story).filter(p=>!p.dead&&p.bond>=75).length,tiers:r.tiers,goal,winsB:r.wins,events:r.flags.filter(x=>/^(END_|final|cycleEnd)/.test(x)),born:hasT(s,35),id:identity(s),name:s.name,path:s.path,seed:s.seed,end:s.end,age:s.age,cred:s.cred,jobs:s.totals.jobs,wins:s.totals.wins,
   levels:s.stats.reduce((v,n,i)=>v+n-base[i],0),cash:s.cash,gear:[...s.chrome.on],kids:c.kids.length,married:c.spouse>=0,
   firms:c.biz.filter(Boolean).length,home:c.home>=0,shifts:Math.max(...c.shifts),max:s.stats.filter(x=>x>=20).length,int:s.stats[3]}
 }
@@ -187,6 +187,13 @@ export function ledger(p        ){
    }
   }
 
+  if(r.balance99){
+   // Reward breadth and close relationships once per life. Legacy prices never change retroactively.
+   parts['Освоенные специализации']=r.masters.length*400
+   parts['Союзы']=Math.min(5,(r.voices||[]).filter(v=>v.outcome==='ally').length)*300
+   parts['Разные уровни гигов']=Math.max(0,r.tiers.filter(Boolean).length-2)*200
+   parts['Семья']+=Math.min(3,r.kids)*200
+  }
   const factor=({retire:.8,legend:1.5,operation:1.2})[r.end]||1
   const gross=Object.values(parts).reduce((a,b)=>a+b,0)
   const adjusted=Math.round(gross*factor*(r.born?1.2:1))
@@ -222,6 +229,7 @@ export function validateProfile(p        ,perks     ){
  for(const r of p.archive){
   check(typeof r.name==='string'&&/^[\p{L}\p{N} _.-]{1,18}$/u.test(r.name)&&typeof r.path==='string'&&Object.hasOwn(paths,r.path)&&r.id===r.seed+'-'+r.path+'-'+r.name&&!ids.has(r.id))
   for(const k of ['saved100k','woreFive'])if(r[k]!==undefined)check(typeof r[k]==='boolean')
+  if(r.balance99!==undefined)check(r.balance99===true&&Array.isArray(r.masters))
   if(r.discoveries!==undefined)check(Array.isArray(r.discoveries)&&r.discoveries.every(k=>typeof k==='string'&&/^(quiet|barghestPass|duel4Win|firstChief|raidPaid[0-3])$/.test(k))&&new Set(r.discoveries).size===r.discoveries.length&&Array.isArray(r.masters))
   if(r.finalRewards!==undefined)check(r.finalRewards===true)
   if(r.personalityIds!==undefined)check(Array.isArray(r.personalityIds)&&r.personalityIds.length<=earnedTraits.length&&r.personalityIds.every(i=>Number.isInteger(i)&&i>=0&&i<earnedTraits.length)&&new Set(r.personalityIds).size===r.personalityIds.length)

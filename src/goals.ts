@@ -56,7 +56,7 @@ export function progress(s,k){
  CO03:[I>=18&&T>=18,f('lab'),v>=5e6,f('relicX'),f('life'),f('eternal')],
  CO04:[rank(s,0)>=2,rep>=70,f('data'),f('leak'),f('escapeHunt'),f('free')],
  CO05:[T>=16,s.genes[1]>=80,at(4)>=3,own.includes('CY52'),hum>50,f('trial')],
- CO06:[v>=1e5,firms>0,n.producers>=3,n.passive>=5e4,capital>=1e7],
+ CO06:[v>=1e5,firms>0,n.producers>=3,n.passive>=5e4,capital>=8e6],
  CO07:[I>=20,gear[currentDeck(s)]?.grade>=4,r.net>=3,f('ai'),chrome,f('control')],
  NO01:[C>=10&&T>=10,clan>=50,n.nomad>=25,v>=5e5,f('defend'),f('chief')],
  NO02:[u>=30,n.badlands>=40,crew,v>=2e6,won('B05'),f('unite')],
@@ -113,6 +113,6 @@ const caseNames=[
 const lessons=[1,3,0,0,0,3,2,1,4,1,4,2,4,4,3,1,1,4,4,4,1,3,0,4,3,0,3,0,3,3,2,4,1,1,0,4,2,2,0,3,1,4,3,2]
 export function lesson(s,i){
  const j=lessons[i],p=s.run.story[i],level=s.stats[j]
- return {j,name:caseNames[i],cost:Math.round(450*level+20*level*level),ready:p&&!p.dead&&p.bond>=50&&p.at!==s.age&&s.age>=36&&s.ap>=2&&s.cash>=Math.round(450*level+20*level*level),
-  difficulty:Math.min(level+2,18),rep:({15:15,16:0,18:0,19:0,22:8,25:0,30:4,32:3,33:0,34:3,40:15})[i]}
+ return {j,name:caseNames[i],cost:Math.round(320*level+24*level*level),ready:p&&!p.dead&&p.bond>=50&&p.at!==s.age&&s.age>=36&&s.ap>=2&&s.cash>=Math.round(320*level+24*level*level),
+  difficulty:Math.min(level+(level<9?0:level<15?1:2),18),rep:({15:15,16:0,18:0,19:0,22:8,25:0,30:4,32:3,33:0,34:3,40:15})[i]}
 }

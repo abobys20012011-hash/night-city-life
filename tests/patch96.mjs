@@ -42,7 +42,7 @@ test('Block retaliation, damage ranges and no free resource drain on counter',()
   const s=adult(seed);enter(s,0)
   const b=s.run.battle;b.round=3;b.i=9;b.top=b.left=3000;b.st=50
   const forecast=incomingForecast(s,true),next=act(s,'fight:block').run.battle
-  assert.equal(next.st,75);assert.equal(b.left-next.left,forecast.retaliation)
+  assert.equal(next.st,80);assert.equal(b.left-next.left,forecast.retaliation)
   const loss=b.hp-next.hp
   assert.ok(!loss||loss>=forecast.min&&loss<=forecast.max)
  }

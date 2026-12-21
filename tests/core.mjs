@@ -126,7 +126,7 @@ test('all five results, prep cost, cap and cancellation-safe preview',()=>{
 test('injury, recovery, clinic fee and permanent limit',()=>{
  let a={...adult,hp:20,scar:true,cash:900}
  assert.throws(()=>gig(a,'ring'));assert.equal(offer(a,'radio').deathRisk,0)
- assert.equal(act(a,'rest').hp,35);assert.equal(turn(a).hp,55)
+ assert.equal(act(a,'rest').hp,38);assert.equal(turn(a).hp,55)
  const n=dispatch(a,{type:'clinic'})
  assert.equal(n.hp,90);assert.equal(n.cash,550);assert.equal(n.ap,5)
  assert.equal(budget(n).net,-900);assert.equal(turn(n).log[0].bill.fees,350)
@@ -199,10 +199,10 @@ test('six stages and reversible loss, recovery and irreversible choice',()=>{
  for(const [i,percent] of [100,70,50,30,10,0].entries()){
   a.chrome.loss=m.max-Math.floor(m.max*percent/100)
   assert.equal(psyche(a).stage,i)
-  assert.equal(psyche(a).risk,[0,2,8,18,35,65][i])
+  assert.equal(psyche(a).risk,[0,1,6,16,34,65][i])
  }
  assert.equal(dispatch(a,{type:'therapy'}).chrome.loss,m.max-25)
- assert.equal(act(a,'rest').chrome.loss,m.max-6)
+ assert.equal(act(a,'rest').chrome.loss,m.max-7)
  assert.ok(offer(a,'ring').chance>offer(rich,'ring').chance)
  let n=a
  for(let i=0;i<20&&!n.chrome.crisis;i++)n=turn(n)

@@ -22,14 +22,14 @@ function hash(s:string){
  return n>>>0
 }
 export function encode(state:Life,revision:number,savedAt=Date.now()){
- const data={schemaVersion:8,contentVersion:6,balanceVersion:14,revision,savedAt,state}
+ const data={schemaVersion:8,contentVersion:6,balanceVersion:15,revision,savedAt,state}
  return JSON.stringify({...data,checksum:hash(JSON.stringify(data))})
 }
 // First supported schema. Future migrations must operate on a parsed copy.
 export function decode(raw:string):Life{
  check(typeof raw==='string'&&raw.length<8000000)
  const {checksum,...data}=JSON.parse(raw)
- check(checksum===hash(JSON.stringify(data))&&((data.schemaVersion===8&&data.contentVersion===6&&[11,12,13,14].includes(data.balanceVersion))||(data.schemaVersion===1&&data.contentVersion===1&&[1,2].includes(data.balanceVersion))||(data.schemaVersion===2&&data.contentVersion===2&&[3,4].includes(data.balanceVersion))||(data.schemaVersion===3&&data.contentVersion===2&&data.balanceVersion===5)||(data.schemaVersion===4&&data.contentVersion===2&&data.balanceVersion===6)||(data.schemaVersion===5&&data.contentVersion===3&&data.balanceVersion===7)||(data.schemaVersion===6&&data.contentVersion===4&&[8,9].includes(data.balanceVersion)))&&integer(data.revision,1e12)&&integer(data.savedAt,1e15))
+ check(checksum===hash(JSON.stringify(data))&&((data.schemaVersion===8&&data.contentVersion===6&&[11,12,13,14,15].includes(data.balanceVersion))||(data.schemaVersion===1&&data.contentVersion===1&&[1,2].includes(data.balanceVersion))||(data.schemaVersion===2&&data.contentVersion===2&&[3,4].includes(data.balanceVersion))||(data.schemaVersion===3&&data.contentVersion===2&&data.balanceVersion===5)||(data.schemaVersion===4&&data.contentVersion===2&&data.balanceVersion===6)||(data.schemaVersion===5&&data.contentVersion===3&&data.balanceVersion===7)||(data.schemaVersion===6&&data.contentVersion===4&&[8,9].includes(data.balanceVersion)))&&integer(data.revision,1e12)&&integer(data.savedAt,1e15))
  check(!/[<>]/.test(JSON.stringify(data.state)))
  const s:Life=data.state
  if(data.schemaVersion>=6&&s.city?.rep?.length===16&&s.city?.shifts?.length===10){
@@ -88,7 +88,7 @@ export function decode(raw:string):Life{
   check(e.hpChange===undefined||Number.isInteger(e.hpChange)&&Math.abs(e.hpChange)<=100)
   if(['buy','install','remove'].includes(e.id)){
    check(typeof e.item==='string'&&Object.hasOwn(gear,e.item)&&s.chrome.owned.includes(e.item)&&integer(e.age,s.age)&&e.xp===0&&e.cash===0&&e.level===0&&integer(e.stress,10)&&!e.gig&&!e.bill)
-   check(e.id==='buy'?[gear[e.item].price,gear[e.item].oldPrice,clinicCred[gear[e.item].d]?gear[e.item].price*.95:0,['CY04','CY16'].includes(e.item)?gear[e.item].price*.9:0].some(v=>v>0&&(v===e.fee||Math.round(v*.9)===e.fee||Math.round(v*.9*.9)===e.fee)):e.fee===undefined)
+   check(e.id==='buy'?[gear[e.item].price,gear[e.item].oldPrice,gear[e.item].previousPrice,clinicCred[gear[e.item].d]?gear[e.item].previousPrice*.95:0,clinicCred[gear[e.item].d]?gear[e.item].price*.95:0,['CY04','CY16'].includes(e.item)?gear[e.item].price*.9:0].some(v=>v>0&&(v===e.fee||Math.round(v*.9)===e.fee||Math.round(v*.9*.9)===e.fee)):e.fee===undefined)
    continue
   }
   check(e.item===undefined)
@@ -100,7 +100,7 @@ export function decode(raw:string):Life{
    if(e.outcome!==undefined){
     check(integer(e.outcome,4)&&typeof e.prepared==='boolean'&&e.won===(e.outcome<2))
     const rate=[1.5,1,.55,0,0][e.outcome]
-    check(integer(e.cash,Math.ceil(g.max*6*rate)+Number(rate>0))&&e.cash>=Math.round(g.min*(g.kind===2&&g.tier>=3?.85:1)*(trial(s)===1?.7:1)*Math.min(.84,[0,1,1,1,.93,.84,.74][g.tier]*.84)*(e.outcome===2&&g.tier>=3?.05:rate)))
+    check(integer(e.cash,Math.ceil(g.max*6*rate)+Number(rate>0))&&e.cash>=Math.round(g.min*(g.kind===2&&g.tier>=3?.85:1)*(trial(s)===1?.7:1)*Math.min(.84,[0,1,1,.97,.90,.79,.65][g.tier]*.84)*(e.outcome===2&&g.tier>=3?.05:rate)))
    }else check(e.won?integer(e.cash,Math.ceil(g.max*1.25))&&e.cash>=g.min:e.cash===0)
    continue
   }

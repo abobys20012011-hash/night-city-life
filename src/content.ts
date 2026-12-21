@@ -12,7 +12,7 @@ export const traits:Record<string,Record<string,number>>={
 }
 // stat index, base XP, stress, money, minimum age
 export const actions:Record<string,number[]>={
- study:[3,100,4,0,8],sport:[0,100,3,0,8],help:[2,80,2,15,8],friends:[4,80,-3,0,8],game:[1,90,2,0,8],rest:[-1,0,-12,0,8],work:[4,55,6,150,13]
+ study:[3,100,4,0,8],sport:[0,100,3,0,8],help:[2,95,2,20,8],friends:[4,80,-3,0,8],game:[1,98,2,0,8],rest:[-1,0,-12,0,8],work:[4,60,6,185,13]
 }
 export const limits={max:20,log:100,rest:7,ap:[[13,3],[16,4],[18,5],[41,6],[56,5],[71,4],[Infinity,3]]}
 export function check(ok:unknown):asserts ok{if(!ok)throw Error('invalid')}
@@ -26,7 +26,7 @@ export function validate(){
 validate()
 
 // 0.2.1 provisional half-year prices and pay per AP.
-export const economy={adult:18,needs:300,rent:500,work:530,perCool:38,shortStress:12}
+export const economy={adult:18,needs:300,rent:500,work:600,perCool:44,shortStress:12}
 check(Object.values(economy).every(v=>Number.isSafeInteger(v)&&v>0))
 
 export const tension={gig:[2,5,7,8,12],episode:3,install:6}

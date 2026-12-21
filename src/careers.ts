@@ -62,7 +62,7 @@ export function jobScene(s){
  let title=industries[i]+' · '+boss,text='',tag=jobs[i][r]
  const add=(title,j,hint,mode='try',bonus=0)=>{
   const difficulty=type==='crisis'?13:n<=2?5:n<=7?8:n<=15?11:14
-  const chance=j<0?100:clamp(62+4*(effective(s,j)-difficulty)-Math.floor(s.stress/15)+bonus+diplomacy(s,j),12,96)
+  const chance=j<0?100:clamp(62+(difficulty<=10?5:2)+4*(effective(s,j)-difficulty)-Math.floor(s.stress/15)+bonus+diplomacy(s,j),12,96)
   options.push({title,j,hint,mode,chance})
  }
  if(type==='offer'){
