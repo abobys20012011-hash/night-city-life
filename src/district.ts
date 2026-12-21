@@ -3,7 +3,7 @@ import {diplomacy,clamp,did,flag,inc,give,roll,maxLevel} from './rules.ts'
 import {personality,trait,trial,property,estates,special,world} from './perks2.ts'
 import {metrics,gear,plan} from './chrome.ts'
 import {eq} from './combat.ts'
-import {rank,names,roles} from './city.ts'
+import {rank,names,roles,conflict,districts,factions,news} from './city.ts'
 import {effective,need,gain} from './engine.ts'
 export const raids=[
  ['PROJECT: NIGHTFALL',35,180000,['Лаборатория Arasaka · внешняя охрана','Контейнер с прототипом','Ложный сигнал тревоги','Эвакуация через крышу']],
@@ -103,6 +103,7 @@ export function canRaid(s,i){
 }
 export const barghestPass=s=>s.city.place===6&&rank(s,10)===3&&!did(s,'barghestPass')
 export function deepScene(s){
+ if(s.run.encounter.kind===3)return streetScene(s)
  const {kind,i,stage,miss}=s.run.encounter,n=s.run.counters
  const ops=kind===0,enemy=kind===2
  const title=ops?raids[i][0]:enemy?nemesis(s):cases[i][0]
@@ -115,6 +116,7 @@ export function deepScene(s){
  return {title,tag,text:(stage?(s.run.encounter.last===1?'Прошлый этап пройден. ':'Срыв на прошлом этапе. '):'')+text,options}
 }
 export function resolveDeep(s,index){
+ if(s.run.encounter.kind===3)return decideStreet(s,index)
  const r=s.run,a=r.encounter,{i,kind}=a,n=r.counters,scene=deepScene(s),o=scene.options[index]
  check(o&&Number.isInteger(index))
  const leave=o.j<0,ok=!leave&&roll(s)<o.chance
@@ -195,10 +197,110 @@ export function project(s,id){
 export function verifyDeep(s){
  const a=s.run.encounter,n=s.run.counters
  check((n.nem||0)<=5&&(n.world||0)<=3)
+ if(n.front!==undefined||n.side!==undefined)check(n.front>0&&n.front<=(conflict(s)?.cycle??-1)+1&&[1,2].includes(n.side))
+ for(let i=0;i<6;i++)if(n['endingCity'+i]!==undefined)check([1,2,3,4,5].includes(n['endingCity'+i]))
+ if(n.thread!==undefined||n.returnAt!==undefined||n.threadSide!==undefined)check(n.thread>=1&&n.thread<=6&&!n['endingCity'+(n.thread-1)]&&[1,2].includes(n.threadSide)&&n.returnAt>=38&&n.returnAt<=s.age+2)
  if(a?.k!==8)return
  const valid=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max
- check(!s.end&&!s.chrome.crisis&&!s.run.battle&&!s.run.choice&&valid(a.kind,2)&&valid(a.i,[3,9,0][a.kind])&&valid(a.stage,a.kind===0?raids[a.i][3].length-1:1)&&valid(a.miss,Math.min(a.stage,1)))
+ check(!s.end&&!s.chrome.crisis&&!s.run.battle&&!s.run.choice&&valid(a.kind,3)&&valid(a.i,[3,9,0,6][a.kind])&&valid(a.stage,a.kind===0?raids[a.i][3].length-1:1)&&valid(a.miss,Math.min(a.stage,1)))
+ if(a.kind===3){
+  check(s.age>=36&&a.miss===0&&!n['endingCity'+a.i])
+  if(a.stage)check(n.thread===a.i+1&&s.age>=n.returnAt)
+  else check(!n.thread&&(a.i!==6||conflict(s).phase<2&&!conflict(s).backing&&s.city.place===conflict(s).area))
+ }
  if(a.kind===0)check(!did(s,'raidPaid'+a.i))
  if(a.kind===1)check(!did(s,'resolved'+a.i))
  if(a.kind===2)check(n.nem>=1&&n.nem<=4)
+}
+
+// Each first choice is stored until its follow-up can occupy a free turn.
+const streets=[
+ ['Чужой ключ',6,10,'На двери двора появился считыватель. В списке жильцов нет половины квартала.',
+ 'Отдать ключ Valentinos','Открыть двор через The Mox',
+ 'Valentinos вернули ключи жильцам. Теперь у ворот берут плату с гостей.',
+ 'Во дворе снова работает ночной рынок. К утру торговцам принесли счёт за охрану.'],
+ ['Последний бензовоз',15,16,'На границе встала цистерна. В баке воды больше, чем горючего. Оба лагеря ждут поставку.',
+ 'Позвать механиков клана','Передать груз патрулю BARGHEST',
+ 'Клан восстановил фильтры. В старом баке нашли метки пропавшего каравана.',
+ 'Патруль вернул пустой тягач. Водитель оставил в кабине карту тайных стоянок.'],
+ ['Нулевая ведомость',0,1,'В отчёте подрядчика уволили целую смену задним числом. В журнале сохранились две подписи.',
+ 'Запросить аудит Arasaka','Отдать копию Militech',
+ 'Аудит вернул зарплаты. Компания требует от рабочих подписать отказ от претензий.',
+ 'После утечки директора сняли. Новый руководитель хочет выкупить молчание смены.'],
+ ['Пропуск на двоих',16,15,'К воротам Догтауна приехала санитарная машина. В базе BARGHEST есть только водитель.',
+ 'Обратиться к коменданту','Провести врача с кланом',
+ 'У врача теперь есть пропуск. Комендант просит назвать адреса пациентов.',
+ 'Врач развернул полевую клинику. Караван не может вывезти раненых через пост.'],
+ ['Ночная частота',9,14,'Из эфира пропадают вызовы скорой. Voodoo Boys и NetWatch одновременно просят доступ к вышке.',
+ 'Передать эфир Voodoo Boys','Вызвать NetWatch',
+ 'Диспетчеры слышат весь район. В эфир попали и частные разговоры.',
+ 'Связь восстановлена только для зарегистрированных квартир. Подвалы молчат.'],
+ ['Красная линия',4,5,'Банды делят станцию. Последний поезд стоит в тоннеле с пассажирами.',
+ 'Попросить Maelstrom дать ток','Договориться с Tyger Claws',
+ 'Поезд вышел из тоннеля. Теперь Maelstrom требует отключить соседний дом.',
+ 'Станция открыта. Tyger Claws забирают выручку у кассира.']
+] as const
+const origin=s=>['street','nomad','corpo'].indexOf(s.path)
+export function cityStory(s){
+ const r=s.run,n=r.counters
+ if(s.age<36||s.end||s.chrome.crisis||r.battle||r.encounter||r.choice||r.msg)return
+ const queue=(i,stage)=>{r.encounter={k:8,kind:3,i,stage,miss:0}}
+ if(n.thread){
+  if(s.age>=n.returnAt)queue(n.thread-1,1)
+  return
+ }
+ if(s.age<(n.nextStory||40))return
+ const f=conflict(s)
+ if(f.phase<2&&s.city.place===f.area&&!f.backing)return queue(6,0)
+ const i=[...(s.city.place===6||s.city.shifts[10]?[3]:[]),origin(s),...(news(s)===1||news(s)===5?[4]:[]),...(news(s)===3||news(s)===6?[5]:[])].find(i=>!n['endingCity'+i])
+ if(i!==undefined)queue(i,0)
+}
+export function chronicles(s){
+ const n=s.run.counters
+ return streets.flatMap(([title,a,b,,, ,x,y],i)=>{
+  const end=n['endingCity'+i],open=n.thread===i+1
+  if(!end&&!open)return []
+  const side=open?n.threadSide:end>2?2:1
+  return [{title,text:end===5?'Ты остался в стороне.':(side===1?x:y)+' '+(open?'Продолжение '+(n.returnAt>s.age?'· осталось полугодий '+(n.returnAt-s.age)+'.':'при первой возможности.'):[1,3].includes(end)?'Сделка закрыта в пользу '+factions[side===1?a:b]+'.':'Свидетели передали дело журналистам.')}]
+ })
+}
+function streetScene(s){
+ const {i,stage}=s.run.encounter,n=s.run.counters
+ const pick=(title,hint)=>({title,hint,j:-1,chance:100})
+ if(i===6){
+  const f=conflict(s)
+  return {title:districts[f.area]+' · борьба за район',tag:'Фракции',text:'До развязки осталось полугодий · '+f.left+'. Поддержанная сторона победит. В период её контроля местные профильные гиги получат +15% к базовой оплате.',options:[...f.sides.map((v,k)=>pick('Поддержать '+factions[v],'+10 к репутации · '+factions[f.sides[1-k]]+' −6 · HEAT +5')),pick('Сохранить нейтралитет','Стороны решат исход сами')]}
+ }
+ const [title,a,b,start,left,right,x,y]=streets[i],ally=factions[n.threadSide===1?a:b]
+ return {title,tag:'Город · '+(stage+1)+'/2',text:stage?(n.threadSide===1?x:y):start,options:stage?[
+  pick('Закрыть сделку',ally+' +8 · +2 500 €$ · HEAT +8'),
+  pick('Передать материалы журналистам',ally+' −5 · +3 Cred · HEAT −10')
+ ]:[pick(left,factions[a]+' +6 · '+factions[b]+' −3'),pick(right,factions[b]+' +6 · '+factions[a]+' −3'),pick('Не вмешиваться','Завершить без последствий')]}
+}
+function decideStreet(s,index){
+ const r=s.run,{i,stage}=r.encounter,n=r.counters,c=s.city,scene=streetScene(s)
+ check(Number.isInteger(index)&&index>=0&&index<scene.options.length)
+ const rep=(id,v)=>{c.rep[id]=clamp(c.rep[id]+v,-100)}
+ if(i===6){
+  const f=conflict(s)
+  if(index<2){
+   rep(f.sides[index],10);rep(f.sides[1-index],-6);c.heat=clamp(c.heat+5)
+   n.front=f.cycle+1;n.side=index+1
+  }
+  n.nextStory=s.age+2
+ }else if(stage){
+  rep(streets[i][n.threadSide],index?-5:8)
+  if(index)s.cred+=3
+  else s.cash+=2500
+  c.heat=clamp(c.heat+(index?-10:8))
+  n['endingCity'+i]=2*(n.threadSide-1)+index+1
+  delete n.thread;delete n.threadSide;delete n.returnAt
+  n.nextStory=s.age+5
+ }else if(index===2){n['endingCity'+i]=5;n.nextStory=s.age+5}
+ else{
+  rep(streets[i][1+index],6);rep(streets[i][2-index],-3)
+  n.thread=i+1;n.threadSide=index+1;n.returnAt=s.age+2
+ }
+ r.msg=scene.title+' · '+scene.options[index].title+' · '+scene.options[index].hint
+ r.encounter=null
 }

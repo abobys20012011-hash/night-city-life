@@ -304,7 +304,7 @@ function render(top=true,scan=false){
 function navigation(){return `<nav>${['life','char','cyber','gigs','more'].map(k=>btn(k,k.toUpperCase(),(tab===k||k==='more'&&!['life','char','cyber','gigs'].includes(tab))?'active':'')).join('')}${btn('turn','+6 мес.','quick')}</nav>`}
 function draw(top,scan){
  stopScan?.()
- status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v0.9.6'
+ status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v0.9.8'
  if(top)scrollTo(0,0)
  if(!s){
   if(denied||broken){main.innerHTML='<h2>Сохранение недоступно</h2><p>Проверь доступ к хранилищу браузера. Данные не перезаписаны.</p>'+btn('settings','Сохранения');return}
@@ -405,8 +405,8 @@ document.onclick=e=>{
   modal.close();return render()
  }
  if(key.startsWith('confirm:'))return popup('Подтверждение',confirmation(s,key.slice(8)))
- if(key.startsWith('perk:')||key==='yes:reset'){
-  const id=key.split(':')[1]
+ if(key.startsWith('perk:')||key==='yes:reset'||key.startsWith('yes:route:')){
+  const id=key.slice(key.indexOf(':')+1)
   return commit(dispatch(s,{type:'upgrade',id}),false,false,true)
  }
  if(key.startsWith('x:')||key.startsWith('yes:')){
@@ -421,7 +421,7 @@ document.onclick=e=>{
  if(key==='disconnect')return commit(dispatch(s,{type:'disconnect'}))
  if(key==='override')return popup('Точка невозврата','<p>Даже снятие всего хрома больше не вернёт контроль. Риск гибели до 3,25% за ход. Это решение необратимо в этой жизни.</p>'+btn('lock','Подтвердить обход','red')+btn('close','Назад'))
  if(key==='lock')return commit(dispatch(s,{type:'override'}))
- if(key==='settings')return popup('Настройки',`${soundPanel()}<p>Версия 0.9.6 · Сохранение только в этом браузере. Очистка данных и выход из приватного режима могут удалить прогресс.</p>${s?btn('export','Экспорт JSON'):''}${original?btn('raw','Экспорт до обновления'):''}${denied?'':btn('import','Импорт JSON')}${backup?btn('backup','Вернуть резервную копию'):''}${s?btn('new','Новая жизнь'):''}<p>AP — очки действий. XP — опыт атрибута. Зарплата и стресс пока тестовые. Переносимость снижает нагрузку, совместимость повышает шанс установки. Лимиты TECH и COOL учитывают таланты без бонусов хрома.</p>`)
+ if(key==='settings')return popup('Настройки',`${soundPanel()}<p>Версия 0.9.8 · Сохранение только в этом браузере. Очистка данных и выход из приватного режима могут удалить прогресс.</p>${s?btn('export','Экспорт JSON'):''}${original?btn('raw','Экспорт до обновления'):''}${denied?'':btn('import','Импорт JSON')}${backup?btn('backup','Вернуть резервную копию'):''}${s?btn('new','Новая жизнь'):''}<p>AP — очки действий. XP — опыт атрибута. Зарплата и стресс пока тестовые. Переносимость снижает нагрузку, совместимость повышает шанс установки. Лимиты TECH и COOL учитывают таланты без бонусов хрома.</p>`)
  if(key==='new')return popup('Начать заново?',`<p>Legacy сохраняется. За прерванную жизнь LP не начисляются. При создании нового персонажа текущая жизнь перейдёт в резервную копию и заменит предыдущий резерв. Экспортируй важные сохранения заранее.</p>${btn('choose','Выбрать путь','primary')}`)
  if(key==='choose'){modal.close();scrollTo(0,0);return choose()}
  if(key==='replay')return render(true,true)

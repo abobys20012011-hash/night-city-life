@@ -1,6 +1,6 @@
 import {grade,chapters,pathsOfWork} from './specs.js'
 import {evolve,deliver,fund} from './living.js'
-import {project,track,schedule,resolveDeep} from './district.js'
+import {project,track,schedule,cityStory,resolveDeep} from './district.js'
 import {trial,ties} from './perks2.js'
 import {answerJob,afterShift} from './careers.js'
 import {visit,answer,aid} from './social.js'
@@ -323,7 +323,7 @@ export function dispatch(old,c){
  track(s,old,c)
  if(!s.end)evolve(s,old,c)
  if(c.type==='turn'&&!blocked(s)&&!r.msg)schedule(s)
- if(c.type==='turn'&&!blocked(s)&&s.age>=32&&!r.msg){deliver(s);if(!blocked(s))visit(s)}
+ if(c.type==='turn'&&!blocked(s)&&s.age>=32&&!r.msg){deliver(s);cityStory(s);if(!blocked(s))visit(s)}
  if(r.choice&&!r.choices.length)drawGoals(s)
  updateGoal(s)
  rememberBadges(s,old)

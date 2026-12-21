@@ -9,7 +9,7 @@ import {record as socialRecord,scene} from './social.js'
 import {equipment,actors,bosses,talent,goals,combos} from './catalog.js'
 import {pattern,incomingForecast,bossLP,rewardName,intent,gate,moves,profile,eq,attr} from './combat.js'
 import {liveSteps,wealth,rarityCounts,lesson,allowed,progress,complete,meet} from './goals.js'
-import {finalReward,ledger,spent,nodes,branches,endings,badges,pendingBadge,identity} from './legacy.js'
+import {finalReward,ledger,spent,nodes,branches,endings,badges,route,awardStatus,clues,identity} from './legacy.js'
 import {finalPlan,scenes,operations,finales,canFinal,cycle,fate,odds,dispatch} from './campaign.js'
 import {paths,attributes,actions} from './content.js'
 import {repGain,has,hasT,deck,sets,set,cy,risk,rescue,did,earned,maxLevel} from './rules.js'
@@ -147,7 +147,16 @@ function legacy(s,key,branch){
    details('Особые истории · '+found.size+' / '+Object.keys(specials).length,Object.entries(specials).map(([k,[name]])=>line(found.has(k)?name:'???',found.has(k)?'✓':'—')).join('')))
   return hero+collection+(l.rows.map(record).reverse().join('')||'<p>Первая запись появится после завершения жизни.</p>')
  }
- if(key==='awards')return hero+card('Достижения · '+l.won.size+'/'+badges.length,badges.map(([name,v,desc],i)=>line((l.won.has(i)?'✓ ':pendingBadge(s,i)?'Выполнено · LP в финале · ':'')+name+'<small>'+desc+'</small>',v+' LP')).join(''))+card('Судьбы · '+l.seen.size+'/'+endings.length,endings.map(([n,v],i)=>line(l.seen.has(i)?n:'???',l.seen.has(i)?v+' LP':'—')).join(''))+card('Открытия',p.keys.map(k=>/^T\d+$/.test(k)?talent[+k.slice(1)]?.[0]||k:bosses.find(b=>b.id===k)?.name||goals[k]?.[0]||(k==='canto'?'Схема Canto':k)).join(' · ')||'Пока нет')
+ if(key==='awards'){
+  const status=awardStatus(s)
+  const entries=badges.map(([name,v,desc],i)=>{
+   const {met,progress}=status[i],won=l.won.has(i),hidden=i>=28&&!won&&!met
+   const info=!s.end&&!won&&!met&&progress&&!hidden?'<br>'+progress.map(n=>n.toLocaleString('ru-RU')).join(' / ')+'<progress max="'+progress[1]+'" value="'+Math.min(...progress)+'"></progress>':''
+   return line((won?'✓ ':met?'◆ ':'')+(hidden?'Секрет '+(i-27):name)+'<small>'+(hidden?clues[i-28]:desc)+info+'</small>',v+' LP')
+  })
+  const group=(a,b,title)=>card(title+' · '+entries.slice(a,b).filter((_,j)=>l.won.has(a+j)).length+'/'+(b-a),entries.slice(a,b).join(''))
+  return hero+'<p>◆ Условие выполнено сейчас. Награда за первое открытие начисляется в финале с учётом множителей жизни.</p>'+group(0,28,'Достижения')+group(28,32,'Секреты')+card('Судьбы · '+l.seen.size+'/'+endings.length,endings.map(([n,v],i)=>line(l.seen.has(i)?n:'???',l.seen.has(i)?v+' LP':'—')).join(''))+card('Открытия',p.keys.map(k=>/^T\d+$/.test(k)?talent[+k.slice(1)]?.[0]||k:bosses.find(b=>b.id===k)?.name||goals[k]?.[0]||(k==='canto'?'Схема Canto':k)).join(' · ')||'Пока нет')
+ }
  const n=t.cap||0,price=nodes.cap.cost[n]
  const capacity=card(nodes.cap.name+' · '+n+'/'+nodes.cap.cost.length,
   '<p>Сейчас +'+metrics(s).legacyCap+' · В следующей жизни +'+5*n+'</p>'+
@@ -158,6 +167,10 @@ function legacy(s,key,branch){
  }).join('')+(spent(t)?button('confirm:reset','Сбросить · вернуть '+lp(spent(t))):'')+details('Активно в этой жизни',Object.entries(s.perks).map(([k,v])=>line(nodes[k].name,v)).join('')||'Нет улучшений')
 }
 function actionNode(k,v,n,cost,parent,t,l){
+ if(parent&&!t[parent]){
+  const {ids,price}=route(t,k)
+  return button('confirm:route:'+k,v.name+' · '+lp(price),v.desc+'<br>Вместе с '+ids.slice(0,-1).map(id=>nodes[id].name).join(' → ')+(price>l.free?'<br>Не хватает '+lp(price-l.free):''),price>l.free)
+ }
  return button('perk:'+k,v.name+' · '+n+'/'+v.cost.length+'<br><b class="gold">'+(cost?cost+' LP':'МАКС')+'</b>',(parent?'↳ '+nodes[parent].name+' · ':'')+v.desc,!cost||cost*100>l.free||!!parent&&!t[parent],n?'owned':'')
 }
 // Only display player metrics. The same save object also stores timers and internal IDs.
@@ -234,6 +247,10 @@ export function confirmation(s,id){
  }
  if(['legend','retire','escape'].includes(key))msg='Жизнь завершится. '+endPreview(s,id)
  if(key==='fund')msg=builds[i][0]+' · списать '+cash(builds[i][1])+'? '+builds[i][2]+'. Вклад не возвращается.'
+ if(key==='route'){
+  const {ids,price}=route(s.legacy.tree,arg)
+  msg=ids.map(k=>nodes[k].name+' · '+nodes[k].cost[0]+' LP').join('<br>')+'<br>Итого '+lp(price)+'. Остаток '+lp(ledger(s.legacy).free-price)+'. Бонусы со следующей жизни.'
+ }
  if(key==='reset')msg='Вернётся '+lp(spent(s.legacy.tree))+'. Изменения вступят в силу в следующей жизни.'
  if(key==='goal')msg='Старая амбиция потеряет основную награду. Второго выбора больше не будет.'
  return '<p>'+msg+'</p>'+button('yes:'+id,'Подтвердить','',false,'primary')+button('close','Назад')

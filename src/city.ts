@@ -105,7 +105,7 @@ export function validateCity(s:Life){
 export const clamp=(n:number,min=0)=>Math.max(min,Math.min(100,n))
 export function localBonus(s:Life,kind:number){
  const c=s.city
- return (c.place%4===kind?4*(s.perks.district||0)+(news(s)===6?30:10):0)+(c.rep[owners[c.place]]>=40?5:0)
+ return (c.place%4===kind?frontBonus(s)+4*(s.perks.district||0)+(news(s)===6?30:10):0)+(c.rep[owners[c.place]]>=40?5:0)
 }
 export const oddsBonus=(s:Life,kind:number)=>([7,5,1,4][kind]===news(s)?10:0)-2*heat(s)
 export type Deal={key:string,name:string,ap:number,fee:number,pay:number,stress:number,i:number,xp:number,reason:string,info:string,apply:(c:City)=>void}
@@ -212,3 +212,20 @@ export function transact(s:Life,key:string){
 }
 
 export const familyCost=(s:Life)=>(s.city.spouse>=0?500:0)+300*s.city.kids.filter(k=>s.age-k.born<36).length
+
+// A district changes every three years. Support locks in the outcome for this cycle.
+export function conflict(s:Life){
+ if(s.age<36)return null
+ const cycle=Math.floor((s.age-36)/6),phase=(s.age-36)%6
+ const area=((s.seed>>>0)+cycle*3)%8
+ const sides=[owners[area],[5,4,1,7,6,14,15,16][area]]
+ const n=s.run.counters
+ const backing=n.front===cycle+1?n.side||0:0
+ const winner=sides[backing?backing-1:((s.seed>>>5)+cycle)%2]
+ return {area,sides,phase,cycle,backing,winner,left:phase<2?2-phase:6-phase}
+}
+export function frontBonus(s:Life){
+ const f=conflict(s)
+ if(!f||f.area!==s.city.place)return 0
+ return f.phase<2?12:f.backing?15:s.city.rep[f.winner]>=20?8:0
+}
