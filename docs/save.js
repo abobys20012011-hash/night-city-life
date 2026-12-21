@@ -56,7 +56,8 @@ export function decode(raw       )     {
   s.run.tiers[0]=s.totals.wins-high;s.run.tiers[1]=high
   if(s.active&&!s.end&&s.age>=26){s.run.choice=s.age>=36?18:13;drawGoals(s)}
  }
- const b=create(s.path,s.name,s.seed,s.legacy,s.perks,s.run.old,s.run.hidden,s.run.counters.preferred||0)
+ check(s.run.talentPool===undefined||s.run.talentPool===2)
+ const b=create(s.path,s.name,s.seed,s.legacy,s.perks,s.run.old,s.run.hidden,s.run.counters.preferred||0,s.run.talentPool===2)
  if(trial(s)){check(integer(trial(s),6)&&s.legacy.archive.length>=2);b.run.counters.trial=trial(s)}
  if(s.run.routines)b.run.routines=s.run.routines
  validateCity(s)

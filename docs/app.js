@@ -133,7 +133,7 @@ const list=(title,items)=>'<article><h3>'+title+'</h3>'+items.map(([a,b])=>'<div
 function traitCard(id,i){
  if(id.startsWith('T')){
  const [name,desc,grade]=talent[Number(id.slice(1))]
- return '<article class="trait '+(grade==='Negative'?'red':grade==='Common'?'green':'gold')+'"><small>Талант 0'+(i+1)+' · '+grade+'</small><h2>'+name+'</h2>'+desc+'</article>'
+ return `<article class="trait birthCard" data-rarity="${grade}"><small>Талант 0${i+1}<b>${grade}</b></small><h2>${name}</h2><div>${desc}</div></article>`
  }
  const mods=Object.entries(traits[id])
  const tone=mods.length>1?'gold':mods.some(([k,v])=>k==='stress'&&v>0)?'red':'green'
@@ -302,10 +302,10 @@ function render(top=true,scan=false){
  draw(top,scan)
  emphasize(main)
 }
-function navigation(){return `<nav aria-label="Разделы игры">${['life','char','cyber','gigs','more'].map(k=>btn(k,({life:'Жизнь',char:'Герой',cyber:'Хром',gigs:'Гиги',more:'Ещё'})[k],(tab===k||k==='more'&&!['life','char','cyber','gigs'].includes(tab))?'active':'')).join('')}${btn('turn','+6 мес.','quick')}</nav>`}
+function navigation(){return `<nav aria-label="Разделы игры">${['life','char','cyber','gigs','more'].map(k=>btn(k,k.toUpperCase(),(tab===k||k==='more'&&!['life','char','cyber','gigs'].includes(tab))?'active':'')).join('')}${btn('turn','+6 MO','quick')}</nav>`}
 function draw(top,scan){
  stopScan?.()
- status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v1.0'
+ status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v1.0.1'
  if(top)scrollTo(0,0)
  if(!s){
   if(denied||broken){main.innerHTML='<h2>Сохранение недоступно</h2><p>Проверь доступ к хранилищу браузера. Данные не перезаписаны.</p>'+btn('settings','Сохранения');return}
@@ -397,7 +397,7 @@ function settings(saved=false){
  let valid=false
  try{if(point)valid=!!decode(point)}catch{}
  popup('Настройки',`<div class="settingsBody">
- <div class="row"><strong>Night City Incremental</strong><small>v1.0</small></div>
+ <div class="row"><strong>Night City Incremental</strong><small>v1.0.1</small></div>
  ${feedbackPanel()}
  <section class="pinSlot"><h3>Ручная точка</h3>${saved?'<small role="status" class="green">Точка сохранена</small>':''}
  ${pointInfo()}

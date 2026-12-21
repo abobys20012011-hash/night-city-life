@@ -16,7 +16,7 @@ export function showScan(main,s,animate,{btn,blocks,money,traitCard}){
  const rows=[
   [1550,'Происхождение',names,panel('Происхождение',family)],
   [1450,'Стартовый капитал',Object.values(families).map(v=>money(v[1])),panel('Стартовый капитал',money(families[s.family][1]+250*(s.perks.birth||0)),'gold')],
-  ...s.talents.map((id,i)=>[[2850,1780,1300,1150,1000][i],'Талант 0'+(i+1)+' · Врождённый',talent.slice(0,46).map(v=>v[0]),traitCard(id,i)]),
+  ...s.talents.map((id,i)=>[[2850,1780,1300,1150,1000][i],'Талант 0'+(i+1)+' · Врождённый',talent.filter((v,k)=>v[2]!=='Hidden'&&(k<65||s.run.talentPool===2)).map(v=>v[0]),traitCard(id,i)]),
   [1290,'Генетика',s.genes.map((v,i)=>t.genes[i]+' '+v),panel('Генетика · из 100',values(t.genes,s.genes),'geneGrid')],
   [1300,'Атрибуты',attributes.map((a,i)=>a+' '+effective(base,i)),panel('Атрибуты',values(attributes,attributes.map((_,i)=>effective(base,i))),'attrGrid')]
  ]

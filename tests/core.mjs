@@ -39,13 +39,13 @@ import {budget} from '../src/engine.ts'
 import {readFileSync} from 'node:fs'
 const adult={...s,age:36,ap:6,cash:0}
 test('family covers 17.5 to 18, first bill at 18.5',()=>{
- const a=turn({...s,age:35,cash:900})
+ const a=turn({...start(born('street',3)),age:35,cash:900})
  assert.equal(a.cash,900);assert.equal(budget(a).due,800)
  assert.equal(turn(a).cash,100);assert.equal(turn(turn(a)).cash,0)
 })
 test('two shifts cover expenses, no double income',()=>{
  for(const path in paths){
-  const a=act(act({...start(born(path)),age:36,cash:0,ap:6},'work'),'work')
+  const a=act(act({...start(born(path,3)),age:36,cash:0,ap:6},'work'),'work')
   const b=budget(a)
   assert.ok(b.income>=800);assert.equal(b.net,a.cash-800)
   const n=turn(a);assert.equal(n.cash,b.net);assert.equal(budget(n).income,0)
@@ -54,7 +54,7 @@ test('two shifts cover expenses, no double income',()=>{
 })
 test('shortfall after rest, no debt and stress cap',()=>{
  for(const [cash,ap,stress,expected] of [[0,6,40,12],[400,1,20,19],[0,0,97,100],[800,0,80,80]]){
-  const a={...adult,cash,stress,ap},n=turn(a)
+  const a={...start(born('street',3)),age:36,cash,stress,ap},n=turn(a)
   assert.equal(n.cash,0);assert.equal(n.stress,expected)
   assert.equal(n.log[0].bill.gap,800-cash)
   assert.equal(n.stress,budget(a).stress)
@@ -242,3 +242,4 @@ test('chance colors and stress pace without modifiers',()=>{
  assert.equal(act(a,'rest').stress,38)
  assert.equal(act({...a,stress:5},'rest').stress,0)
 })
+test('Frugal reduces needs only, from 300 to 270',()=>assert.equal(budget({...start(born('street',42)),age:36}).due,770))

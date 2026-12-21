@@ -13,11 +13,10 @@ export const currentDeck=s=>s.chrome.on.find(id=>Object.hasOwn(decks,id))
 export const deck=s=>!!currentDeck(s)
 export const deckStats=s=>decks[currentDeck(s)]||[0,0]
 export const maxLevel=s=>hasT(s,33)?25:20
-export function talentRoll(rand,n,hidden,preferred=0){
- const pool=talent.map((v,i)=>i).filter(i=>i<46||hidden.includes(i)),out=[]
+export function talentRoll(rand,n,hidden,preferred=0,expanded=true){
+ const pool=talent.map((v,i)=>i).filter(i=>i<46||(i>=65?expanded:hidden.includes(i))),out=[]
  while(out.length<n){
-  const ids=[0,8,16,24,32,40,46,65]
-  const groups=ids.slice(1).map((v,i)=>pool.filter(k=>k>=ids[i]&&k<v))
+  const groups=['Common','Uncommon','Rare','Epic','Legendary','Negative','Hidden'].map(grade=>pool.filter(k=>talent[k][2]===grade))
   const rates=[45,27,16,6,1,5,100/199].map((v,i)=>groups[i].length?v:0)
   let x=rand()*rates.reduce((a,b)=>a+b)
   const group=groups[rates.findIndex(v=>(x-=v)<0)]
@@ -81,7 +80,7 @@ export const give=(s,k)=>{
 export const clinicCred=[0,0,10,15,20]
 export const repGain=(s,i,n)=>n>0&&((i<4&&hasT(s,52))||(i===15&&hasT(s,55)))?Math.round(n*1.2):n
 export const diplomacy=(s,j)=>j===4?5*Number(hasT(s,11))+4*Number(grade(s,4)>=3):0
-export const careerXP=(s,j)=>xpRate(s,j)+20*hasT(s,52)
+export const careerXP=(s,j)=>xpRate(s,j)+20*hasT(s,71)+20*hasT(s,52)
 export const pain=(s,n)=>has(s,38)?Math.round(n*.75):n
 export const clinicDiscount=(s,d,id='')=>d===3&&['CY04','CY16'].includes(id)&&earned(s,'CO02')&&s.city.rep[0]>=50?10:
  clinicCred[d]&&(s.cred>=clinicCred[d]||d===2&&(s.path==='corpo'||Math.max(...s.city.rep.slice(0,4))>=40))?5:0

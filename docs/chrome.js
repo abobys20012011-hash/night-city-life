@@ -65,7 +65,7 @@ export function metrics(s     ,on=s.chrome.on){
  const base=10+((Math.imul(s.seed ^ 0x56fa731b,0x9e3779b1)>>>0)%26)
  const tech=5*natural(s,2)
  const legacyCap=5*(s.perks.cap||0)
- const limit=6*Number(grade(s,2)>=2)+4*Number(master(s,2))+5*trait(s,2)+Math.round((base+legacyCap+tech+50*has(v,9))*(1+.15*hasT(s,19)+.35*hasT(s,32)+.1*hasT(s,50)+.2*hasT(s,53))),max=100+20*hasT(s,20)+40*hasT(s,36)+5*(s.perks.human||0)+2*natural(s,4)+2*s.city.kids.length
+ const limit=18*hasT(s,81)+6*Number(grade(s,2)>=2)+4*Number(master(s,2))+5*trait(s,2)+Math.round((base+legacyCap+tech+50*has(v,9))*(1+.15*hasT(s,19)+.35*hasT(s,32)+.1*hasT(s,50)+.2*hasT(s,53))),max=100+25*hasT(s,81)+20*hasT(s,20)+40*hasT(s,36)+5*(s.perks.human||0)+2*natural(s,4)+2*s.city.kids.length
  const used=on.reduce((v,k)=>v+gear[k].cap,0)
  const load=Math.round(loadFactor(s)*on.reduce((v,k)=>v+gear[k].load,0)*(1-s.genes[0]/500-.2*hasT(s,25)-.25*hasT(s,32)+.3*hasT(s,44)-.3*hasT(s,50)))
  const human=Math.max(0,max-load-s.chrome.loss)
