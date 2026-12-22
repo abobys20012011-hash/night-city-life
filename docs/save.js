@@ -61,6 +61,10 @@ export function decode(raw       )     {
  if(trial(s)){check(integer(trial(s),6)&&s.legacy.archive.length>=2);b.run.counters.trial=trial(s)}
  if(s.run.routines)b.run.routines=s.run.routines
  validateCity(s)
+ if(s.run.blocks!==undefined){
+  check(s.run.blocks&&Object.getPrototypeOf(s.run.blocks)===Object.prototype)
+  for(const [z,p] of Object.entries(s.run.blocks))check(/^[0-7]$/.test(z)&&p&&integer(p.at,s.age)&&p.at>=32&&integer(p.side,1)&&(p.end===undefined||integer(p.end,1)&&s.age>=p.at+2))
+ }
  validateChrome(s)
  const t=s.totals
  check(t&&typeof t.partial==='boolean'&&integer(t.jobs,1e10)&&integer(t.wins,t.jobs)&&integer(t.earned,1e14)&&integer(t.spent,1e14))

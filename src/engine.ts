@@ -1,3 +1,4 @@
+import {streetOffer} from './city.ts'
 import {loadout} from './catalog.ts'
 import {grade,master,edge as specialty,premium} from './specs.ts'
 import {trial,trait,property,gigEdge,world} from './perks2.ts'
@@ -85,12 +86,13 @@ export const dangerPremium=27
 export function offer(s:Life,id:string,prep=false){
  check(Object.hasOwn(gigs,id))
  const g=gigs[id]
+ const {zonePay,zoneChance,lock}=streetOffer(s,g)
  const silent=g.kind===1&&g.tier>=3&&master(s,3)&&s.run.counters.silentAt!==s.age
  const required=g.ap-Number(silent)+Number(prep&&!(property(s,5)&&g.kind===2))
  const reserved=g.tier>=5&&required>s.ap&&required-s.ap<=(s.run.counters.reserve||0)?required-s.ap:0
  const cost=required-reserved
  const danger=(g.kind===0&&g.tier>2)||['ring','keeper','spar','finals'].includes(id)
- const reason=danger&&injury(s)===3?'hurt':s.completed.includes(id)?'done':years(s)<g.age?'age':s.cred<g.cred?'cred':s.log.some(e=>e.age===s.age&&e.gig===id)?'used':s.ap<cost?'ap':''
+ const reason=danger&&injury(s)===3?'hurt':s.completed.includes(id)?'done':years(s)<g.age?'age':s.cred<g.cred?'cred':lock?'gate':s.log.some(e=>e.age===s.age&&e.gig===id)?'used':s.ap<cost?'ap':''
  const strain=stressPenalty(s)
  const p=s.perks,edge=(p.luck||0)+3*(p[['fight','stealth','net','talk'][g.kind]]||0)+(helper(s)?2*(p.team||0):0)
  const outfit=loadout(s)[['fight','stealth','net','talk'][g.kind]]||0
@@ -101,10 +103,10 @@ export function offer(s:Life,id:string,prep=false){
  const talentChance=(s.stress<30?9*hasT(s,77):0)+(prep?9*hasT(s,78):10*hasT(s,84))+12*Number(pure)+(partner?10*hasT(s,83):0)
  const talentPay=20*hasT(s,73+g.kind)+(partner?25*hasT(s,83):0)+(prep?0:20*hasT(s,84))
  const talentXP=(g.kind===1?30*hasT(s,70):0)+(g.tier>=4?40*hasT(s,79):0)+25*Number(pure)
- const chance=Math.max(5,Math.min(98,55+talentChance+onboarding+specialtyEase+outfit+edge+specialty(s,g.kind)+3*Number(did(s,'public2'))+gigEdge(s,g.kind,prep)+(world(s)===0&&g.kind===2?-8:world(s)===1&&g.kind===1?6:0)+boost(s,g.kind,g.tags)+Math.round(assist(s,g.kind)*teamPower(s))+oddsBonus(s,g.kind)+toolsBonus(s,g.kind)+(g.kind===0?psyche(s).combat:0)-[0,3,8,15][injury(s)]-strain+(prep?(hasT(s,37)?20:10)+3*(p.prep||0):0)+4*(effective(s,g.i)-g.req[0])+2*(effective(s,g.j)-g.req[1])))
+ const chance=Math.max(5,Math.min(98,55+zoneChance+talentChance+onboarding+specialtyEase+outfit+edge+specialty(s,g.kind)+3*Number(did(s,'public2'))+gigEdge(s,g.kind,prep)+(world(s)===0&&g.kind===2?-8:world(s)===1&&g.kind===1?6:0)+boost(s,g.kind,g.tags)+Math.round(assist(s,g.kind)*teamPower(s))+oddsBonus(s,g.kind)+toolsBonus(s,g.kind)+(g.kind===0?psyche(s).combat:0)-[0,3,8,15][injury(s)]-strain+(prep?(hasT(s,37)?20:10)+3*(p.prep||0):0)+4*(effective(s,g.i)-g.req[0])+2*(effective(s,g.j)-g.req[1])))
  const rental=g.kind===2&&g.tier>=3&&!deck(s)
  const cut=g.kind===3?premium(s):0
- const rate=(1+cut/100)*(rental?.85:1)*(g.tier>=3?[1,1.17,1.11,.96][g.kind]:1)*(trial(s)===1?.7:1)*(world(s)===2?1.15:1)*[0,1.32,1.08,1,.93,.82,.68][g.tier]*(danger&&g.tier>=3?1+dangerPremium/100:1)*(1+(talentPay+bonus(s,'pay')+localBonus(s,g.kind)+35*hasT(s,28)+25*(hasT(s,56)&&g.tags.includes('smuggling'))+20*(g.kind===2&&has(s,8)))/100)*(helper(s) ? .85 : 1)
+ const rate=(1+cut/100)*(rental?.85:1)*(g.tier>=3?[1,1.17,1.11,.96][g.kind]:1)*(trial(s)===1?.7:1)*(world(s)===2?1.15:1)*[0,1.32,1.08,1,.93,.82,.68][g.tier]*(danger&&g.tier>=3?1+dangerPremium/100:1)*(1+(zonePay+talentPay+bonus(s,'pay')+localBonus(s,g.kind)+35*hasT(s,28)+25*(hasT(s,56)&&g.tags.includes('smuggling'))+20*(g.kind===2&&has(s,8)))/100)*(helper(s) ? .85 : 1)
  const stress=(n:number)=>Math.min(100-s.stress,stressCost(s,Math.round(n*[0,1,1.4,1.8,2.2,2.7,3.1][g.tier])+bonus(s,'stress')))
  const xp=(n:number,k:number)=>s.stats[g.i]===maxLevel(s)?0:Math.round(n*g.tier*(g.i===2?1.08:1)*(1+.035*Math.max(0,s.stats[g.i]-4)+.075*Math.max(0,s.stats[g.i]-8))*(1+(talentXP+(k>=3?40*hasT(s,72):0)+bonus(s,'xp')+xpRate(s,g.i))/100))
  const perfect=Math.round(chance*(.15+.1*has(s,20)+.03*(p.perfect||0))),partial=Math.round((100-chance)*.4),critical=Math.max(1,Math.round((100-chance)*(.1-.01*(p.safety||0))))
@@ -117,7 +119,7 @@ export function offer(s:Life,id:string,prep=false){
  const conditional=danger?risk(s,Math.max(1,[0,5,10,12,16,21,26][g.tier]-1.5*(effective(s,0)-1)+injury(s)*4)):0
  const deathRisk=protectedByHeart(s)?0:conditional*critical/100
  const credit=g.tier*(100+20*hasT(s,14)+50*hasT(s,35))
- return {...g,strain,reserved,outfit,silent,cut,spec: specialty(s,g.kind),rental,wound:pain(s,12+3*g.tier),severe:pain(s,Math.min(95,65+10*g.tier)),credit,credGain:Math.floor((s.run.credit+credit)/100),danger,conditional,deathRisk,ap:cost,reason,chance,min,max,results}
+ return {...g,zonePay,zoneChance,lock,strain,reserved,outfit,silent,cut,spec: specialty(s,g.kind),rental,wound:pain(s,12+3*g.tier),severe:pain(s,Math.min(95,65+10*g.tier)),credit,credGain:Math.floor((s.run.credit+credit)/100),danger,conditional,deathRisk,ap:cost,reason,chance,min,max,results}
 }
 export function yieldPerAP(g,prep=false){
  const value=g.results.reduce((sum,r,i)=>sum+r.pct*(r.min+r.max)/200*(g.tier>=3&&(i===0||i===1&&g.kind===2&&prep)?1.15:1),0)

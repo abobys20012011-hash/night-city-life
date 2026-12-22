@@ -499,3 +499,9 @@ article.birthCard small b:before{content:'';width:7px;height:7px;background:curr
 article.trait.birthCard h2{color:var(--grade);font-size:17px;margin:5px 0 3px}
 article.birthCard .pct{color:var(--grade)}
 nav[aria-label] button{font-family:Circuit,Manrope,sans-serif;font-weight:400;letter-spacing:.015em;font-size:clamp(10px,2.7vw,14px)}
+.life .pulse{border-left:3px solid #54dfd6;background:linear-gradient(125deg,#102730,#10141f 75%);padding:14px}
+.pulse hr{border:0;border-top:1px solid #354154;margin:16px 0}
+.pulse button{width:100%;text-align:left;margin:5px 0;white-space:normal;line-height:1.4}
+.pulse button small{display:block;color:#78e5d4}
+.pulse summary{padding:12px 0;color:#b4c8d8;cursor:pointer}
+.pulse details .row{font-size:13px;padding:6px 0;border-top:1px solid #354154}

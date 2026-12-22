@@ -10,8 +10,8 @@ import {ledger} from '../src/legacy.ts'
 import {lesson,progress,wealth} from '../src/goals.ts'
 import {cityView} from '../dist/city-ui.js'
 const roundtrip=s=>decode(encode(s,1))
-function setup(seed=42){
- const s=dispatch(create(['nomad','street','corpo'][seed%3],'V',seed),{type:'start'})
+function setup(seed=42,path){
+ const s=dispatch(create(path||['nomad','street','corpo'][seed%3],'V',seed),{type:'start'})
  s.age=s.log[0].age=82;s.run.asked=18;s.cash=5000000;s.stats.fill(12);s.ap=6;s.cred=100
  return s
 }
@@ -34,10 +34,10 @@ test('Stress penalties rise above 80, ease with focus and never increase success
   assert.equal(stressPenalty({...s,perks:{focus:2}}),Math.max(0,penalty-4))
  }
 })
-test('All 60 gigs with and without preparation validate receipts, XP, odds and payouts',()=>{
- assert.equal(Object.keys(gigs).length,60)
+test('All 150 gigs with and without preparation validate receipts, XP, odds and payouts',()=>{
+ assert.equal(Object.keys(gigs).length,150)
  for(const id of Object.keys(gigs))for(const prep of [false,true])for(const seed of [11,72,93,191,621]){
-  const s=setup(seed);s.stress=seed%101
+  const s=setup(seed,({S:'street',N:'nomad',C:'corpo'})[gigs[id].gate]);if(gigs[id].gate==='F')s.city.rep.fill(50);s.stress=seed%101
   const g=offer(s,id,prep);assert.equal(g.reason,'')
   assert.equal(g.results.reduce((n,r)=>n+r.pct,0),100)
   assert.ok(g.results.every(r=>r.pct>=0&&r.min<=r.max))

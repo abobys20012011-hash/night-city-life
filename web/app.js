@@ -16,7 +16,7 @@ import {previousGear} from './chrome.js'
 import {stressCost,maxLevel,rescue} from './rules.js'
 import {contracts} from './gigs.js'
 let branch=0,original=null,running=false,stop=false
-import {names,familyCost,heat} from './city.js'
+import {names,familyCost,heat,streets,owners,districts,factions,hotspot} from './city.js'
 import {repeatShift,sections,bulletin,cityView,cityDialog} from './city-ui.js'
 import {showDecks,cyber,cyberClick,resetCyber} from './cyber.js'
 import {plan,metrics,gear,mod,psyche,protectedByHeart} from './chrome.js'
@@ -150,24 +150,46 @@ function stats(){
 }
 const tagNames={nomad:'Кочевники',badlands:'Пустоши',smuggling:'Контрабанда',research:'Исследования',stealth:'Тайные операции',corporate:'Корпорации',anti:'Против корпораций',fabrication:'Инженерия'}
 let gigTag=''
-let kind=-1,tier=0,available=false
-const reason=g=>({hurt:'Нужно лечение',age:'С '+g.age+' лет',cred:'Нужно '+g.cred+' Cred',ap:'Мало AP',done:'Выполнено',used:'В следующем ходу'})[g.reason]
+function streetPanel(){
+ const z=s.city.place,h=hotspot(s),t=streets[z],p=s.run.blocks?.[z],wait=p?p.at+2-s.age:0
+ const perk=b=>b?'Оплата +12%':'Шанс +5 п.п.'
+ const done=p?.end!==undefined
+ const action=b=>btn('x:block:'+z+':'+b+':'+Number(!!p),t[(p?7:3)+b]+'<small>1 AP · '+(p?perk(b):b?factions[owners[z]]+' +10':'HEAT −15')+'</small>')
+ const state=q=>!q?'Новая история':q.end!==undefined?perk(q.end):q.at+2>s.age?'Осталось ходов · '+(q.at+2-s.age):'Ждут решения'
+ return `<article class="pulse">
+ <div class="row"><small>NC / ЭФИР</small><b class="gold">+15% · ${s.age%2?6:12} мес.</b></div>
+ <h3>${districts[h]} · ${streets[h][0]}</h3>
+ ${btn('zone:'+h,'Заказы района ›')}
+ <hr><small>${districts[z]} / ${done?'ИТОГ':p?'02':'01'} · ${t[1]}</small>
+ <p>${done?t[7+p.end]:p?wait>0?t[3+p.side]:t[5+p.side]:t[2]}</p>
+ ${done?btn('zone:'+z,perk(p.end)+' · к заказам ›'):years(s)<16?'<small>Истории районов откроются в 16 лет</small>':wait>0?'<b>Продолжение через '+wait*6+' мес.</b>':(p?'<small>Бонус на заказы района до конца жизни</small>':'')+(s.ap?action(0)+action(1):'<p>Нужен 1 AP. История подождёт.</p>')}
+ <details><summary>Истории районов · ${Object.values(s.run.blocks||{}).filter(q=>q.end!==undefined).length}/8</summary>
+ <p>Для продолжения вернись в район через MORE → Город. Заказы можно брать из любой точки.</p>
+ ${districts.map((name,i)=>'<div class="row"><b>'+name+'</b><small>'+state(s.run.blocks?.[i])+'</small></div>').join('')}
+ ${btn('world','Карта города ›')}</details></article>`
+}
+function zoneInfo(g){
+ return g.zone===undefined?'':'<small class="cyan">'+districts[g.zone]+(g.zonePay?' · Оплата +'+g.zonePay+'%':'')+(g.zoneChance?' · Шанс +5 п.п.':'')+'</small>'
+}
+let zone=-1,kind=-1,tier=0,available=false
+const reason=g=>({gate:g.lock,hurt:'Нужно лечение',age:'С '+g.age+' лет',cred:'Нужно '+g.cred+' Cred',ap:'Мало AP',done:'Выполнено',used:'В следующем ходу'})[g.reason]
 const payout=g=>money(g.min).slice(0,-3)+'–'+money(g.max)
 function board(){
  const all=Object.keys(gigs).map(id=>offer(s,id))
- const shown=all.filter(g=>(!gigTag||g.tags.includes(gigTag))&&(kind<0||g.kind===kind||kind===4&&g.i===2)&&(!tier||tier===g.tier)&&(!available||!g.reason))
+ const shown=all.filter(g=>(zone<0||zone===g.zone)&&(!gigTag||g.tags.includes(gigTag))&&(kind<0||g.kind===kind||kind===4&&g.i===2)&&(!tier||tier===g.tier)&&(!available||!g.reason))
  const chip=(id,title,on)=>'<button data-do="'+id+'" aria-pressed="'+on+'">'+title+'</button>'
  return jobs2(s)+`<div class="row"><h2>Заказы</h2><small>Доступно ${all.filter(g=>!g.reason).length} из ${all.length}</small></div>
  <p>${years(s)<16?'Первые заказы откроются в 16 лет. Пока можно изучить условия.':'За успех получаешь деньги и Street Cred. За попытку — опыт.'}</p>
  <div class="filters">${['Все',...kinds,'XP TECH'].map((k,i)=>chip('kind'+i,k,kind===i-1)).join('')}</div>
  <div class="filters">${['Тир','I','II','III','IV','V','VI'].map((k,i)=>chip('tier'+i,k,tier===i)).join('')}${chip('available','Доступные',available)}</div>
+ <details class="gigTags" ${zone>=0?'open':''}><summary>Район · ${districts[zone]||'весь город'} · ${shown.length}</summary><div class="filters">${['Все',...districts].map((n,i)=>chip('filterZone:'+ (i-1),n+(hotspot(s)===i-1?' +15%':''),zone===i-1)).join('')}</div></details>
  <details class="gigTags" ${gigTag?'open':''}><summary>Метки амбиций · ${tagNames[gigTag]||'все'}</summary><div class="filters">${chip('tag:','Все',!gigTag)+Object.entries(tagNames).map(([k,v])=>chip('tag:'+k,v,gigTag===k)).join('')}</div></details>
  ${shown.length&&!shown.some(g=>!g.reason&&g.chance>=60)?fallbackGig(all):''}
  <div class="jobs">${shown.map(g=>`<button class="job" data-do="open-${g.id}">
  <small class="row"><span>${['','I','II','III','IV','V','VI'][g.tier]} / ${kinds[g.kind]}</span><span>${g.ap} AP${g.reserved?" + резерв "+g.reserved:""}</span></small>
  <span class="jobcore"><span><strong>${stories[g.id][0]}</strong>${g.once?"<small>Разовый · до первого успеха</small>":""}<small>${attributes[g.i]} + ${attributes[g.j]} · XP → ${attributes[g.i]}</small></span>
  <span class="winbox ${chanceTone(g.chance)}"><span class="pct">${g.chance}%</span><span>УСПЕХ</span></span></span>
- ${g.rental?'<small>Аренда деки · 15% уже вычтены</small>':''}
+ ${zoneInfo(g)}${g.rental?'<small>Аренда деки · 15% уже вычтены</small>':''}
  ${g.danger?`<span class="dangerline">Риск смерти <span>${Number(g.deathRisk.toFixed(3))}%</span></span>`:''}
  <span class="row"><b class="gold">${payout(g)}</b><small class="${g.reason?'':'green'}">${reason(g)||'Открыть ›'}</small></span></button>`).join('')||'<p>Нет подходящих заказов. Измени фильтры или вернись позже.</p>'}</div>`
 }
@@ -201,7 +223,7 @@ function brief(id,prep=false){
  ${traitBonus(s,g.kind,prep)?'<small class="green">Черты · +'+traitBonus(s,g.kind,prep)+' п.п. до ограничения шанса</small>':''}
  ${g.reserved?'<p class="green">Из резерва будет списано '+g.reserved+' AP.</p>':''}
  ${g.tier>=3&&g.chance<45?'<small>Частичный успех · '+Number((100*partialRate(g.tier,g.chance)).toFixed(1))+'% ставки. При шансе от 45% платят 55%.</small>':''}
- ${g.outfit?'<p class="cyan">Экипировка · +'+g.outfit+' п.п. к шансу · уже учтено</p>':''}
+ ${zoneInfo(g)}${g.outfit?'<p class="cyan">Экипировка · +'+g.outfit+' п.п. к шансу · уже учтено</p>':''}
  ${g.spec?'<p class="cyan">Специализация · +3 п.п. к шансу'+(g.silent?' · −1 AP':g.cut?' · +'+g.cut+'% к выплате':'')+' · уже учтено</p>':''}
  ${g.rental?'<p class="gold">Аренда деки · 15% из выплаты уже вычтены. При провале плата нулевая. Установи свою деку, чтобы получать полную сумму.</p>':''}
  ${g.tier>=3?'<p class="gold">+15% за идеальный исход'+(g.kind===2?' или полный успех с подготовкой':'')+' · один бонус сверх ставки</p>':''}
@@ -278,7 +300,7 @@ function life(){
  ${b.gap?'<small class="shortage">Не хватает '+money(b.gap)+' · стресс +'+b.penalty+'</small>':''}
  ${s.age>=141?'<small class="gold">Резерв V–VI · '+(s.run.counters.reserve||0)+'/2 AP. Остаток хода сначала пополняет резерв, затем идёт на отдых. 2 AP хватит на подготовку при 3 AP за ход.</small>':''}
  ${blocks(s.ap,actionsPerTurn(s))}${btn('turn','Завершить ход · +6 мес.','primary')}</article>`
- return `<div class="columns life"><aside>${turn}${repeatShift(s)}${fast(s)}${s.run.migration.length?'<details><summary>Перенос имплантов</summary>'+s.run.migration.join('<br>')+'</details>':''}${alertCity(s)}${bulletin(s)}${injury(s)||s.scar||s.stress>=80?health():''}<article aria-live="polite"><h3>Последнее событие</h3>${entry(s.log[0])}</article></aside>
+ return `<div class="columns life"><aside>${turn}${repeatShift(s)}${fast(s)}${streetPanel()}${s.run.migration.length?'<details><summary>Перенос имплантов</summary>'+s.run.migration.join('<br>')+'</details>':''}${alertCity(s)}${bulletin(s)}${injury(s)||s.scar||s.stress>=80?health():''}<article aria-live="polite"><h3>Последнее событие</h3>${entry(s.log[0])}</article></aside>
  <section><h3>Занятия</h3><div class="tasks">${Object.keys(actions).map(id=>{
  const e=preview(s,id)
  return `<button data-do="act-${id}" ${e.reason?'disabled':''}><span>${t[id]}<small>${effect(e,id)||t[e.reason]}${e.catchup&&e.xp?' · бонус за отставание +'+e.catchup+'%':''}</small></span><em>${e.reason==='age'?'С '+e.a+' лет':e.reason?t[e.reason]:blocks(1)}</em></button>`
@@ -305,7 +327,7 @@ function render(top=true,scan=false){
 function navigation(){return `<nav aria-label="Разделы игры">${['life','char','cyber','gigs','more'].map(k=>btn(k,k.toUpperCase(),(tab===k||k==='more'&&!['life','char','cyber','gigs'].includes(tab))?'active':'')).join('')}${btn('turn','+6 MO','quick')}</nav>`}
 function draw(top,scan){
  stopScan?.()
- status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v1.0.1'
+ status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v1.1.0'
  if(top)scrollTo(0,0)
  if(!s){
   if(denied||broken){main.innerHTML='<h2>Сохранение недоступно</h2><p>Проверь доступ к хранилищу браузера. Данные не перезаписаны.</p>'+btn('settings','Сохранения');return}
@@ -346,7 +368,7 @@ async function commit(next,replace=false,scan=false,quiet=false){
   }
   clearTimeout(timer)
   $('#notice').textContent=''
-  if(top){resetArmory();resetCyber();$('#levels').replaceChildren();kind=-1;tier=0;available=false;gigTag=''}
+  if(top){resetArmory();resetCyber();$('#levels').replaceChildren();zone=-1;kind=-1;tier=0;available=false;gigTag=''}
   if(s.chrome.crisis||['override','disconnect'].includes(s.log[0]?.id))tab='life'
   let receipt=false
   if(!quiet&&!top&&s.active&&!s.end&&!s.chrome.crisis){
@@ -397,7 +419,7 @@ function settings(saved=false){
  let valid=false
  try{if(point)valid=!!decode(point)}catch{}
  popup('Настройки',`<div class="settingsBody">
- <div class="row"><strong>Night City Incremental</strong><small>v1.0.1</small></div>
+ <div class="row"><strong>Night City Incremental</strong><small>v1.1.0</small></div>
  ${feedbackPanel()}
  <section class="pinSlot"><h3>Ручная точка</h3>${saved?'<small role="status" class="green">Точка сохранена</small>':''}
  ${pointInfo()}
@@ -472,7 +494,10 @@ document.onclick=e=>{
  if(key.startsWith('mate:'))return commit(dispatch(s,{type:'mate',index:Number(key.slice(5))}),false,false,true)
  if(key==='decks'){showDecks();tab='cyber';modal.close();return render()}
  if(key==='more')return popup('Разделы',menu(sections)+exitChoices(s))
+ if(key.startsWith('filterZone:')){zone=Number(key.split(':')[1]);return render(false)}
+ if(key.startsWith('zone:')){zone=Number(key.slice(5));kind=-1;tier=0;available=false;gigTag='';modal.close();tab='gigs';return render()}
  if(key==='districtGigs'){
+  zone=-1
   kind=s.city.place%4;tier=0;available=false;gigTag='';tab='gigs'
   modal.close();return render()
  }

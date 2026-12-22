@@ -27,6 +27,7 @@ for(const [width,height] of [[360,800],[390,844],[412,915],[844,390],[1280,800]]
  for(const page of ['world','career','groups','social','crew','family','assets']){await click('more');await click(page)};await click('life')
  await click('cyber');await click('cx:zone:2');await click('close');await click('life')
  await click('gigs')
+ await click('filterZone:7');if(f.contentDocument.querySelectorAll('.job').length!==9)throw Error('Badlands filter');await click('filterZone:-1');if(f.contentDocument.querySelectorAll('.job').length!==150)throw Error('board size')
  const pct=q('[data-do="open-ring"] .winbox .pct')
  if(!pct||parseFloat(f.contentWindow.getComputedStyle(pct).fontSize)!==14)throw Error('chance size')
  for(const v of f.contentDocument.querySelectorAll('.winbox .pct')){

@@ -20,7 +20,7 @@ test('chapter rewards and boss endings have matching epilogues',()=>{
  assert.equal(events.length,12)
  const chapters=chaptersFor({events,winsB:['B13','B14','B15']})
  assert.deepEqual(new Set(chapters),new Set(Object.keys(specials)))
- assert.equal(Object.keys(gigs).length,60)
+ assert.equal(Object.keys(gigs).length,150)
  for(const list of [bosses,implant])assert.equal(new Set(list.map(x=>x.id)).size,list.length)
 })
 test('all achievement predicates accept their intended milestones',()=>{

@@ -1,3 +1,4 @@
+import {resolveBlock} from './city.ts'
 import {grade,chapters,pathsOfWork} from './specs.ts'
 import {evolve,deliver,fund} from './living.ts'
 import {project,track,schedule,cityStory,resolveDeep} from './district.ts'
@@ -210,6 +211,7 @@ function extra(s,key,e){
  if(r.battle){check(act==='fight');return fight(s,arg,e)}
  if(r.choice){check(act==='goal');return choose(s,arg)}
  if(r.encounter){check(act==='resolve');if(r.encounter.k===8){resolveDeep(s,i);if(r.encounter)e.step=true;return};if(r.encounter.k===7)return answerJob(s,i,e);if(r.encounter.k===6)return answer(s,i,e);return resolve(s,i)}
+ if(act==='block'){check(/^block:[0-7]:[01]:[01]$/.test(key));return resolveBlock(s,i,+slot,+key.split(':')[3])}
  if(act==='special'){
   check(/^special:[0-4]:[0-2]:[01]$/.test(key))
   return assignment(s,i,+slot,+key.split(':')[3],e)
