@@ -505,3 +505,10 @@ nav[aria-label] button{font-family:Circuit,Manrope,sans-serif;font-weight:400;le
 .pulse button small{display:block;color:#78e5d4}
 .pulse summary{padding:12px 0;color:#b4c8d8;cursor:pointer}
 .pulse details .row{font-size:13px;padding:6px 0;border-top:1px solid #354154}
+.turfmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0}
+.turfmap>div{display:grid;gap:4px;padding:10px 8px;border-left:3px solid #536280;background:#101b2c;overflow-wrap:anywhere}
+.turfmap strong{color:#eef6ff;font-size:14px}
+.turfmap span{color:#97b3cd;font-size:13px}
+.turfmap .held{background:#082c2a;border-color:#51f2bc}
+.turfmap .front{background:#351623;border-color:#ff596d}
+.turfmap .held span,.turfmap .front span{color:white}

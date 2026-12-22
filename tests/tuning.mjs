@@ -12,7 +12,8 @@ assert.match(required(s),/HEAT 0/)
 assert.doesNotMatch(required(s),/✓|END_SK07/)
 s.run.choice=0;s.run.active='SK07'
 assert.equal(page(s,'goal',0).split('Сейчас соблюдается').length,3)
-assert.equal(menu(sections).split('<small>').length,19)
+assert.equal(menu(sections).split('<small>').length,20)
+assert.match(menu(sections),/page:turf/)
 assert.doesNotMatch(menu(sections),/undefined/)
 assert.equal(Object.keys(decks).length,8)
 for(const id of Object.keys(decks)){

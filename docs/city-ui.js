@@ -1,3 +1,4 @@
+import {ownerName} from './turf.js'
 import {chronicles} from './district.js'
 import {conflict,frontBonus,grace} from './city.js'
 import {buildings,crew} from './night.js'
@@ -50,7 +51,7 @@ export function cityView(s,tab){
   ${grid(homes.map((_,i)=>tile('home'+i)).concat(tile('car')))}
   <small>${c.home<0?(b.rent?'Первое жильё окупит аренду за '+Math.ceil(7500/b.rent)+' ходов.':'Служебное жильё уже покрывает аренду.'):''}</small><h3>Инвентарь</h3><p>Хром на складе · ${s.chrome.owned.length-s.chrome.on.length}</p><button data-do="cyber">Открыть CYBER</button>`
  }
- if(tab==='world')return head+`<article class="cityhero"><small>РАЙОН / 0${c.place+1} · ${factions[owners[c.place]]}</small><h2>${districts[c.place]}</h2><p>${reports[news(s)]}</p><small>${['Бой','Скрытность','Сеть','Переговоры'][c.place%4]} · надбавка к оплате +${localBonus(s,c.place%4)}%</small></article>`+cityNews(s,tile)+tile('local')+'<h3>Поездки</h3>'+grid(districts.map((_,i)=>tile('go'+i)))
+ if(tab==='world')return head+`<article class="cityhero"><small>РАЙОН / 0${c.place+1} · ${s.run.turf?ownerName(s.run.turf,c.place):factions[owners[c.place]]}</small><h2>${districts[c.place]}</h2><p>${reports[news(s)]}</p><small>${['Бой','Скрытность','Сеть','Переговоры'][c.place%4]} · надбавка к оплате +${localBonus(s,c.place%4)}%</small></article>`+cityNews(s,tile)+tile('local')+'<h3>Поездки</h3>'+grid(districts.map((_,i)=>tile('go'+i)))
  if(tab==='groups')return head+status+tile('cool')+(c.heat>=40?tile('legal'):'')+'<p>Выбери фракцию, чтобы помочь ей. При репутации от 40 поездки в её район стоят вдвое дешевле. При −40 закрывается доступ к её поручениям.</p>'+grid(factions.map((_,i)=>tile('rep'+i,`<small>Отношение · ${c.rep[i]}</small><progress value="${100+c.rep[i]}" max="200"></progress>`)))
  if(tab==='career')return head+'<p>Первое высшее звание даёт +3 Cred, победа в конкурсе на 15-й смене ещё +2 один раз за жизнь. На высшем звании BARGHEST в Догтауне первый рейд по льготе стоит 2 AP.</p><p>Одна смена за полгода. Стаж сохраняется. При репутации у работодателя от 50 мирные профессии получают +10% к ставке. В BARGHEST, криминале и у наёмников вместо этого действует надбавка за риск +30%. Конкурсы меняют продвижение. Льготы действуют с 3-й смены до конца следующего полугодия. Пенсия с 50 лет за 30 смен в одной профессии · от 1 200 до 4 200 €$ за ход.</p>'+ (pension(s)?'<p class="green">Пенсия · '+money(pension(s))+'</p>':'')+'<p> На высшей должности каждая смена с 17-й по 80-ю добавляет к ставке 225 €$, каждый уровень профильного навыка выше 8 — ещё 870 €$.</p>'+grid(jobs.map((ladder,i)=>{
   const r=rank(s,i)

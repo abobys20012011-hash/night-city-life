@@ -1,3 +1,4 @@
+import {economy,demand,ownerName} from './turf.js'
 import {property,ties} from './perks2.js'
 import {credit,benefit,suspension,blockedUntil,company} from './employment.js'
 import {flag,repGain,careerXP,hasT,stressCost,teamPower,maxLevel,xpRate} from './rules.js'
@@ -7,6 +8,7 @@ import {natural,mod} from './chrome.js'
 export const factions=['Arasaka','Militech','Biotechnica','Kang Tao','Maelstrom','Tyger Claws','Valentinos','6th Street','Animals','Voodoo Boys','The Mox','Scavengers','NCPD','MaxTac','NetWatch','Aldecaldos','BARGHEST']
 export const districts=['Watson','Westbrook','City Center','Heywood','Santo Domingo','Pacifica','Dogtown','Badlands']
 export const owners=[4,5,0,6,7,9,16,15]
+function patron(s,i){const f=s.run.turf?.map[i];return f===undefined||f===17?owners[i]:f}
 export const jobs=['Стажёр|Аналитик|Директор|Глава корпорации','Ассистент|Медтех|Риппер|Легендарный риппердок','Связной|Посредник|Правая рука|Криминальный авторитет','Механик|Технолог|Конструктор|Главный инженер','Кадет|Инструктор|Офицер|Командир','Оператор|Архивист|Сетевой архитектор|Легендарный нетраннер','Продавец|Закупщик|Владелец сети|Магнат','Водитель|Проводник|Старейшина|Глава клана','Новичок|Профи|Ветеран|Легенда города','Агент|Брокер|Куратор|Влиятельный фиксер','Щенок|Пёс|Гончая|Цербер'].map(x=>x.split('|'))
 export const industries=['Корпорация','Медицина','Криминал','Инженерия','Служба','Нетраннинг','Торговля','Клан','Наёмник','Фиксер','BARGHEST · Догтаун']
 export const stats=[3,2,4,2,0,3,4,1,0,4,0]
@@ -69,7 +71,7 @@ export function ledger(s     ){
   const disrupted=level>0&&((Math.imul(s.seed+17*i,2654435761)^Math.imul(s.age,1597334677))>>>0)%100<Math.max(2,danger[c.place]*3+heat(s)*2-(c.home===3?8:0))
   const staffed=c.staff[i]||c.managed[i]===s.age
   const activeRevenue=level===3&&s.run.counters.audit===s.age&&news(s)!==4?[6200,10800,15900,21600][i]:revenues[i][level]
-  const gross=level&&staffed&&(!disrupted||property(s,3))?Math.round((disrupted?.6:1)*activeRevenue*(news(s)===2?.65:1)*(1+.05*(s.perks.profit||0)+.2*hasT(s,22))):0
+  const gross=level&&staffed&&(!disrupted||property(s,3))?Math.round((s.run.turf?1+economy(s).rate/100:1)*(disrupted?.6:1)*activeRevenue*(news(s)===2?.65:1)*(1+.05*(s.perks.profit||0)+.2*hasT(s,22))):0
   return {gross,disrupted,wage:c.staff[i]*wages[level]}
  })
  // Recompute in descending order so that hiring order cannot change the bill.
@@ -106,7 +108,7 @@ export function validateCity(s     ){
 export const clamp=(n       ,min=0)=>Math.max(min,Math.min(100,n))
 export function localBonus(s     ,kind       ){
  const c=s.city
- return (c.place%4===kind?frontBonus(s)+4*(s.perks.district||0)+(news(s)===6?30:10):0)+(c.rep[owners[c.place]]>=40?5:0)
+ return (c.place%4===kind?frontBonus(s)+4*(s.perks.district||0)+(news(s)===6?30:10):0)+(c.rep[patron(s,c.place)]>=40?5:0)
 }
 export const oddsBonus=(s     ,kind       )=>([7,5,1,4][kind]===news(s)?10:0)-2*heat(s)
 
@@ -125,11 +127,11 @@ export function deals(s     ){
  }
  const adult=s.age<36?'С 18 лет':'',teen=s.age<32?'С 16 лет':''
  const rep=(w     ,f       ,n       )=>w.rep[f]=clamp(w.rep[f]+repGain(s,f,n),-100)
- const place=c.place,f=owners[place]
+ const place=c.place,f=patron(s,place)
  districts.forEach((name,i)=>{
-  const fee=Math.round(fares[i]*(c.rep[owners[i]]>=40?.5:1))
+  const fee=Math.round(fares[i]*(c.rep[patron(s,i)]>=40?.5:1))
   add('go'+i,name,w=>{w.place=i;w.travelAt=s.age;w.heat=clamp(w.heat-5)},{
-   fee:c.car?0:fee,ap:c.car&&c.travelAt!==s.age?0:1,reason:i===place?'Ты здесь':s.age<26?'С 13 лет':'',info:factions[owners[i]]+' · риск '+danger[i]+'/4 · HEAT −5'})
+   fee:c.car?0:fee,ap:c.car&&c.travelAt!==s.age?0:1,reason:i===place?'Ты здесь':s.age<26?'С 13 лет':'',info:(s.run.turf?ownerName(s.run.turf,i):factions[owners[i]])+' · риск '+danger[i]+'/4 · HEAT −5'})
  })
  add('local',local[place],w=>{rep(w,f,8);w.localAt=s.age},{reason:teen||(c.localAt===s.age?'Уже выполнено':c.rep[f]<=-40?'Нужна репутация выше −40':''),pay:740+danger[place]*125,stress:Math.round((4+danger[place]*2)*.6),i:[2,4,3,0,2,3,2,1][place],xp:145,info:factions[f]+' +'+repGain(s,f,8)+' · раз за ход'})
  factions.forEach((name,i)=>{
@@ -248,9 +250,9 @@ export const hotspot=s=>(s.seed%8+Math.floor(s.age/2))%8
 export function streetOffer(s,g){
  const z=g.zone
  if(z===undefined)return {zonePay:0,zoneChance:0,lock:''}
- const p=s.run.blocks?.[z],f=owners[z]
- const lock=g.gate==='F'&&s.city.rep[f]<20?factions[f]+' ≥ 20':({S:['street','Стриткид'],C:['corpo','Корпо'],N:['nomad','Номад']}[g.gate]||[] )
- return {zonePay:(hotspot(s)===z?15:0)+(p?.end===1?12:0),zoneChance:p?.end===0?5:0,lock:typeof lock==='string'?lock:lock.length&&s.path!==lock[0]?'Путь · '+lock[1]:''}
+ const p=s.run.blocks?.[z],f=s.run.turf?.map[z]??owners[z]
+ const lock=g.gate==='F'&&f!==17&&s.city.rep[f]<20?factions[f]+' ≥ 20':({S:['street','Стриткид'],C:['corpo','Корпо'],N:['nomad','Номад']}[g.gate]||[] )
+ return {zonePay:demand(s,z)+(hotspot(s)===z?15:0)+(p?.end===1?12:0),zoneChance:p?.end===0?5:0,lock:typeof lock==='string'?lock:lock.length&&s.path!==lock[0]?'Путь · '+lock[1]:''}
 }
 export function resolveBlock(s,z,b,stage){
  const p=s.run.blocks?.[z],t=streets[z],f=owners[z]

@@ -16,7 +16,7 @@ import {repGain,has,hasT,deck,sets,set,cy,risk,rescue,did,earned,maxLevel} from 
 import {metrics,gear} from './chrome.js'
 import {chanceTone} from './chance.js'
 import {routines} from './routine-ui.js'
-import {factions} from './city.js'
+import {factions,districts} from './city.js'
 const cash=n=>n.toLocaleString('ru-RU')+' €$'
 export const lp=n=>(n/100).toLocaleString('ru-RU')+' LP'
 const button=(key,name,hint='',disabled=false,cls='')=>`<button data-do="${key}" class="option ${cls}" ${disabled?'disabled':''}>${name}${hint?'<small>'+hint+'</small>':''}</button>`
@@ -27,12 +27,12 @@ const line=(a,b)=>`<div class="row line"><span>${a}</span><b>${b}</b></div>`
 const grid=v=>'<div class="choices">'+v+'</div>'
 const panel=(name,v)=>'<section class="story"><div class="step">'+name+'</div>'+v+'</section>'
 const details=(name,v,open=false)=>`<details ${open?'open':''}><summary>${name}</summary>${v}</details>`
-const pages={goal:'Амбиция',ops:'Операции',people:'Истории',arena:'Боссы',gear:'Арсенал',auto:'Рутины',legacy:'Legacy',archive:'Afterlife',awards:'Награды'}
+const pages={turf:'Районы и банда',goal:'Амбиция',ops:'Операции',people:'Истории',arena:'Боссы',gear:'Арсенал',auto:'Рутины',legacy:'Legacy',archive:'Afterlife',awards:'Награды'}
 const jump=k=>button('page:'+k,pages[k])
-const navLabels={goal:'Ambition',ops:'Missions',people:'Stories',arena:'Bosses',gear:'Armory',decks:'Decks',auto:'Routines',legacy:'Legacy',archive:'Afterlife',awards:'Awards'}
+const navLabels={turf:'Syndicate',goal:'Ambition',ops:'Missions',people:'Stories',arena:'Bosses',gear:'Armory',decks:'Decks',auto:'Routines',legacy:'Legacy',archive:'Afterlife',awards:'Awards'}
 export function menu(sections){
  const names={...pages,legacy:'Наследие',archive:'Архив',decks:'Кибердеки',...sections}
- const order=['goal','ops','people','arena','gear','decks','world','career','groups','social','crew','family','assets','auto','legacy','archive','awards','log']
+ const order=['goal','turf','ops','people','arena','gear','decks','world','career','groups','social','crew','family','assets','auto','legacy','archive','awards','log']
  return '<div class="citymenu allpages">'+order.map(k=>{
   const key=Object.hasOwn(pages,k)?'page:'+k:k
   return '<button data-do="'+key+'"><small>'+(navLabels[k]||k).toUpperCase()+'</small><span>'+names[k]+'<b aria-hidden="true">›</b></span></button>'
@@ -220,6 +220,7 @@ export function page(s,key,branch){
  const r=s.run
  if(!pages[key])return ''
  let body=''
+ if(key==='turf')body=syndicate(s)
  if(key==='auto')body=routines(s)
  if(key==='gear')body=arsenal(s)
  if(key==='goal'){
@@ -278,4 +279,35 @@ export function confirmation(s,id){
  if(key==='reset')msg='Вернётся '+lp(spent(s.legacy.tree))+'. Изменения вступят в силу в следующей жизни.'
  if(key==='goal')msg='Старая амбиция потеряет основную награду. Второго выбора больше не будет.'
  return '<p>'+msg+'</p>'+button('yes:'+id,'Подтвердить','',false,'primary')+button('close','Назад')
+}
+
+import {turf,orders,report,economy,ownerName,crews,locals,ranks,demand} from './turf.js'
+export function bulletin(s){
+ if(s.age<32)return ''
+ const t=turf(s),w=report(s,t)
+ return button('page:turf',t.issue>=0?'Спор в банде · реши до конца хода':economy(s).title+' · '+districts[economy(s).zone],
+ 'Атака на '+districts[w.z]+' · '+(t.name<0?'Районы и банда':crews[t.name]+' · '+cash(t.bank))+' ›')
+}
+function syndicate(s){
+ if(s.age<32)return card('Районы и банда','С 16 лет доступны сводки районов, с 18 лет можно основать банду.')
+ const t=turf(s),w=report(s,t),e=economy(s),here=s.city.place,list=orders(s,t)
+ const buttons=re=>grid(list.filter(a=>re.test(a.id)).map(a=>action('turf:'+a.id,a.label,[a.ap?a.ap+' AP':'',a.cost?cash(a.cost):'',a.reason].filter(Boolean).join(' · '),!!a.reason)).join(''))
+ const map=districts.map((d,i)=>'<div class="'+(i===w.z?'front':t.map[i]===17?'held':'')+'"><strong>'+(i===here?'◆ ':'')+d+'</strong><span>'+ownerName(t,i)+'</span><small>Заказы +'+demand(s.run.turf?s:{...s,run:{...s.run,turf:t}},i)+'%</small></div>').join('')
+ const people=t.people.map((p,i)=>{
+  const [name,role,job]=locals[i]
+  return '<section>'+line(name+' · '+role,p.rank?ranks[p.rank]:districts[p.zone])+
+   '<small class="'+(p.rank&&p.trust<40?'red':'')+'">'+(p.rank?'Доверие '+p.trust+'/100':job)+' · опыт '+p.skill+'/6</small>'+
+   buttons(new RegExp('^(hire|bond|rank)'+i+'$'))+'</section>'
+ })
+ const group=members=>people.filter((_,i)=>!!t.people[i].rank===members).join('')
+ return (t.issue<0?'':card('Спор о доле · '+locals[t.issue][0],'<p>Через полгода доверие упадёт ещё на 35. Ниже 25 участник уйдёт с третью кассы.</p>'+buttons(/^(talk|bonus)/)))+
+ card(e.title,(s.run.turf?'':'<p>Прогноз для старого сохранения. Включится через ход или при создании банды.</p>'+buttons(/^sync$/))+'<p>'+districts[e.zone]+' · '+e.detail+'. Заказы +'+e.bonus+'%, выручка бизнесов по городу '+(e.rate>0?'+':'')+e.rate+'%.</p>'+
+ '<div class="turfmap">'+map+'</div><p class="red">Следующая атака · '+factions[w.foe]+' → '+districts[w.z]+'</p>'+line('Атака / оборона',w.force+' / '+w.defense)+
+ '<small>При равенстве побеждает оборона. ◆ Твой район</small>'+buttons(/^guard/)+button('world','Сменить район ›'))+
+ (t.name<0?card('Основать банду','<p>Выбери название. Нанимай людей в своём районе и забирай территории.</p>'+buttons(/^found/)):
+ card(crews[t.name],line('Сила · '+w.team+' в банде',w.power)+line('Районы · '+w.count+'/8',cash(w.income)+' за ход')+
+ '<small>Захват в текущем районе даёт +12 HEAT и −15 репутации у противника. Сила обороны делится между районами.</small>'+buttons(/^(take|cash)/)+
+ '<p>Доверие −2 за ход. Ниже 25 участник предаст банду и заберёт треть кассы.</p>'+group(true)))+
+ card('Люди города',group(false)||'Весь состав в сборе')+
+ (t.feed.length?card('Хроника районов',t.feed.map(m=>'<p>'+m+'</p>').join('')):'')
 }

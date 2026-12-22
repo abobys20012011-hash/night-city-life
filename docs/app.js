@@ -1,3 +1,4 @@
+import {bulletin as turfBulletin} from './expansion.js'
 import {page as diaryPage,letters,options,target} from './diary.js'
 import {vibrate,feedbackPanel} from './feedback.js'
 import {traitBonus,trait,earnedTraits,property as ownsEstate} from './perks2.js'
@@ -310,7 +311,7 @@ function life(){
  ${b.gap?'<small class="shortage">Не хватает '+money(b.gap)+' · стресс +'+b.penalty+'</small>':''}
  ${s.age>=141?'<small class="gold">Резерв V–VI · '+(s.run.counters.reserve||0)+'/2 AP. Остаток хода сначала пополняет резерв, затем идёт на отдых. 2 AP хватит на подготовку при 3 AP за ход.</small>':''}
  ${blocks(s.ap,actionsPerTurn(s))}${btn('turn','Завершить ход · +6 мес.','primary')}</article>`
- return `<div class="columns life"><aside>${turn}${repeatShift(s)}${fast(s)}${mailbox()}${streetPanel()}${s.run.migration.length?'<details><summary>Перенос имплантов</summary>'+s.run.migration.join('<br>')+'</details>':''}${alertCity(s)}${bulletin(s)}${injury(s)||s.scar||s.stress>=80?health():''}<article aria-live="polite"><h3>Последнее событие</h3>${entry(s.log[0])}</article></aside>
+ return `<div class="columns life"><aside>${turn}${repeatShift(s)}${fast(s)}${mailbox()}${turfBulletin(s)}${streetPanel()}${s.run.migration.length?'<details><summary>Перенос имплантов</summary>'+s.run.migration.join('<br>')+'</details>':''}${alertCity(s)}${bulletin(s)}${injury(s)||s.scar||s.stress>=80?health():''}<article aria-live="polite"><h3>Последнее событие</h3>${entry(s.log[0])}</article></aside>
  <section><h3>Занятия</h3><div class="tasks">${Object.keys(actions).map(id=>{
  const e=preview(s,id)
  return `<button data-do="act-${id}" ${e.reason?'disabled':''}><span>${t[id]}<small>${effect(e,id)||t[e.reason]}${e.catchup&&e.xp?' · бонус за отставание +'+e.catchup+'%':''}</small></span><em>${e.reason==='age'?'С '+e.a+' лет':e.reason?t[e.reason]:blocks(1)}</em></button>`
@@ -337,7 +338,7 @@ function render(top=true,scan=false){
 function navigation(){return `<nav aria-label="Разделы игры">${['life','char','cyber','gigs','more'].map(k=>btn(k,k.toUpperCase(),(tab===k||k==='more'&&!['life','char','cyber','gigs'].includes(tab))?'active':'')).join('')}${btn('turn','+6 MO','quick')}</nav>`}
 function draw(top,scan){
  stopScan?.()
- status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v1.6.0'
+ status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v1.8.0'
  if(top)scrollTo(0,0)
  if(!s){
   if(denied||broken){main.innerHTML='<h2>Сохранение недоступно</h2><p>Проверь доступ к хранилищу браузера. Данные не перезаписаны.</p>'+btn('settings','Сохранения');return}
@@ -429,7 +430,7 @@ function settings(saved=false){
  let valid=false
  try{if(point)valid=!!decode(point)}catch{}
  popup('Настройки',`<div class="settingsBody">
- <div class="row"><strong>Night City Incremental</strong><small>v1.6.0</small></div>
+ <div class="row"><strong>Night City Incremental</strong><small>v1.8.0</small></div>
  ${feedbackPanel()}
  <section class="pinSlot"><h3>Ручная точка</h3>${saved?'<small role="status" class="green">Точка сохранена</small>':''}
  ${pointInfo()}

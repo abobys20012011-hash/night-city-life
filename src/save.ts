@@ -1,3 +1,4 @@
+import {validateTurf} from './turf.ts'
 import {verifyDiary} from './diary.ts'
 import {verifyDeep} from './district.ts'
 import {trial,legendNames} from './perks2.ts'
@@ -62,6 +63,7 @@ export function decode(raw:string):Life{
  if(trial(s)){check(integer(trial(s),8)&&s.legacy.archive.length>=2);b.run.counters.trial=trial(s)}
  if(s.run.routines)b.run.routines=s.run.routines
  validateCity(s)
+ validateTurf(s)
  verifyDiary(s)
  if(s.run.blocks!==undefined){
   check(s.run.blocks&&Object.getPrototypeOf(s.run.blocks)===Object.prototype)

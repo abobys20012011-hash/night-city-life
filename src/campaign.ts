@@ -1,3 +1,4 @@
+import {advanceTurf,turfAct} from './turf.ts'
 import {runRoute} from './horizon.ts'
 import {reply} from './diary.ts'
 import {resolveBlock} from './city.ts'
@@ -221,6 +222,7 @@ function extra(s,key,e){
  }
  if(act==='fund')return fund(s,i)
  if(act==='p2')return project(s,key)
+ if(act==='turf')return turfAct(s,key)
  if(act==='horizon'){check(/^horizon:[0-6]:[0-2]$/.test(key));return runRoute(s,i,+slot)}
  if(act==='boss')return enter(s,i)
  if(act==='final'){check(/^final:[0-3](:prep)?$/.test(key));return operation(s,i,e,slot==='prep')}
@@ -326,6 +328,7 @@ export function dispatch(old,c){
  if(c.type==='city'&&/^job(?:[0-9]|10)$/.test(c.id)&&!blocked(s))afterShift(s)
  if(c.type==='gig'||c.type==='turn')aid(s,s.log[0])
  track(s,old,c)
+ if(c.type==='turn'&&!s.end)advanceTurf(s,old)
  if(Object.values(r.blocks||{}).filter(p=>p.end!==undefined).length===8)give(s,'EQ110')
  if(r.wins.includes('B15'))give(s,'EQ93')
  if(!s.end)evolve(s,old,c)

@@ -1,3 +1,4 @@
+import {validateTurf} from './turf.js'
 import {verifyDiary} from './diary.js'
 import {verifyDeep} from './district.js'
 import {trial,legendNames} from './perks2.js'
@@ -62,6 +63,7 @@ export function decode(raw       )     {
  if(trial(s)){check(integer(trial(s),8)&&s.legacy.archive.length>=2);b.run.counters.trial=trial(s)}
  if(s.run.routines)b.run.routines=s.run.routines
  validateCity(s)
+ validateTurf(s)
  verifyDiary(s)
  if(s.run.blocks!==undefined){
   check(s.run.blocks&&Object.getPrototypeOf(s.run.blocks)===Object.prototype)
