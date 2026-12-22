@@ -17,7 +17,7 @@ function adult(seed=47){
 }
 test('Every boss has a forecast, valid response, phase escalation and stable reload',()=>{
  const names=new Set()
- for(let i=0;i<15;i++){
+ for(let i=0;i<20;i++){
   const s=adult()
   enter(s,0)
   const b=s.run.battle;b.i=i;b.left=b.top=3000
@@ -35,7 +35,7 @@ test('Every boss has a forecast, valid response, phase escalation and stable rel
   assert.equal(intent(result).special.wait,p.period-1)
   b.left=500;assert.ok(intent(s).special.bonus>p.bonus)
  }
- assert.equal(names.size,15)
+ assert.equal(names.size,20)
 })
 test('Block retaliation, damage ranges and no free resource drain on counter',()=>{
  for(let seed=1;seed<=64;seed++){

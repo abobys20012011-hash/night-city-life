@@ -59,7 +59,7 @@ export function decode(raw:string):Life{
  }
  check(s.run.talentPool===undefined||s.run.talentPool===2)
  const b=create(s.path,s.name,s.seed,s.legacy,s.perks,s.run.old,s.run.hidden,s.run.counters.preferred||0,s.run.talentPool===2)
- if(trial(s)){check(integer(trial(s),6)&&s.legacy.archive.length>=2);b.run.counters.trial=trial(s)}
+ if(trial(s)){check(integer(trial(s),8)&&s.legacy.archive.length>=2);b.run.counters.trial=trial(s)}
  if(s.run.routines)b.run.routines=s.run.routines
  validateCity(s)
  verifyDiary(s)
@@ -103,7 +103,7 @@ export function decode(raw:string):Life{
   if(e.id==='gig'){
    check(data.schemaVersion>=2&&typeof e.gig==='string'&&Object.hasOwn(gigs,e.gig)&&typeof e.won==='boolean')
    const g=gigs[e.gig]
-   check(integer(e.age,s.age)&&e.age>=2*g.age&&integer(e.level,25)&&integer(e.xp,12000)&&integer(e.stress,100)&&!e.bill)
+   check(integer(e.age,s.age)&&e.age>=2*g.age&&integer(e.level,25)&&integer(e.xp,18000)&&integer(e.stress,100)&&!e.bill)
    if(e.outcome!==undefined){
     check(integer(e.outcome,4)&&typeof e.prepared==='boolean'&&e.won===(e.outcome<2))
     const rate=[1.5,1,.55,0,0][e.outcome]
@@ -112,7 +112,7 @@ export function decode(raw:string):Life{
    continue
   }
   check(e.gig===undefined&&e.won===undefined)
-  check(typeof e.id==='string'&&(['start','retire','turn','clinic','therapy','disconnect','override'].includes(e.id)||Object.hasOwn(actions,e.id))&&integer(e.age,s.age)&&integer(e.level,25)&&integer(e.cash,2500)&&integer(e.xp,3000)&&Number.isInteger(e.stress)&&Math.abs(e.stress)<=100)
+  check(typeof e.id==='string'&&(['start','retire','turn','clinic','therapy','disconnect','override'].includes(e.id)||Object.hasOwn(actions,e.id))&&integer(e.age,s.age)&&integer(e.level,25)&&integer(e.cash,e.id==="work"?6000:2500)&&integer(e.xp,3000)&&Number.isInteger(e.stress)&&Math.abs(e.stress)<=100)
   if(e.bill!==undefined){
    check(data.balanceVersion>=2&&e.id==='turn'&&e.cash===0&&e.bill)
    const {income,paid,gap}=e.bill
@@ -135,6 +135,7 @@ function validateRun(s){
  if(s.run.counters.therapyAt!==undefined)check(integer(s.run.counters.therapyAt,s.age))
  if(s.run.counters.silentAt!==undefined)check(integer(s.run.counters.silentAt,s.age))
  const r=s.run,base=freshRun()
+ for(const [key,value] of Object.entries(r.counters))if(key.startsWith("horizon"))check(/^horizon[0-6]$/.test(key)&&integer(value,s.age)&&value>=36)
  check(r&&Object.keys(base).every(k=>Object.hasOwn(r,k))&&typeof r.old==='boolean'&&r.hidden.every(i=>integer(i,64)&&i>=46))
  check(integer(r.phoenix,2)&&integer(r.net,6)&&typeof r.defied==='boolean'&&r.corrupt>=0&&r.corrupt<=100&&Number.isFinite(r.corrupt))
  check([0,13,18].includes(r.choice)&&[0,13,18].includes(r.asked)&&r.tiers.length===6&&r.tiers.every(x=>integer(x,1e10)))
@@ -153,7 +154,7 @@ function validateRun(s){
  if(r.encounter&&![6,7,8].includes(r.encounter.k))check(integer(r.encounter.k,5)&&r.encounter.choices.length===3&&r.encounter.choices.every(o=>integer(o.p,100)&&typeof o.label==='string'))
  if(r.battle){
   const b=r.battle,x=profile(s)
-  check(integer(b.i,14)&&!r.wins.includes(bosses[b.i].id)&&!s.end&&!r.choice&&!r.encounter&&!s.chrome.crisis)
+  check(integer(b.i,19)&&!r.wins.includes(bosses[b.i].id)&&!s.end&&!r.choice&&!r.encounter&&!s.chrome.crisis)
   check(integer(b.round,1e9)&&b.round>0&&b.max===x.hp&&integer(b.hp,b.max)&&b.hp>0&&integer(b.left,b.top)&&b.left>0&&integer(b.top,10000)&&integer(b.st,x.st)&&integer(b.ram,x.ram))
   check(Array.isArray(b.stats)&&b.stats.length===4&&b.stats.every(n=>integer(n,10000))&&Array.isArray(b.history)&&b.history.every(v=>typeof v==='string'))
   check(Object.values(b.cd).every(n=>integer(n,10))&&integer(b.os,3)&&(!b.os||[1,2,3,4,5,50].includes(b.active)))

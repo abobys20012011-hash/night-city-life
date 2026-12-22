@@ -98,17 +98,19 @@ export function offer(s:Life,id:string,prep=false){
  const outfit=loadout(s)[['fight','stealth','net','talk'][g.kind]]||0
  // Narrow the early gap without granting more free chance to fully equipped builds.
  const onboarding=g.tier===1?Math.max(0,6-s.cred):g.tier===2?2:0
- const specialtyEase=g.tier>=3?[0,3,4,0][g.kind]:0
+ const specialtyEase=g.tier>=3?[0,3,4,0][g.kind]:g.kind===2?3:0
  const partner=!!helper(s),pure=!s.chrome.on.length&&hasT(s,82)
- const talentChance=(s.stress<30?9*hasT(s,77):0)+(prep?9*hasT(s,78):10*hasT(s,84))+12*Number(pure)+(partner?10*hasT(s,83):0)
- const talentPay=20*hasT(s,73+g.kind)+(partner?25*hasT(s,83):0)+(prep?0:20*hasT(s,84))
- const talentXP=(g.kind===1?30*hasT(s,70):0)+(g.tier>=4?40*hasT(s,79):0)+25*Number(pure)
+ const local=g.zone===undefined?'':String(g.zone)
+ const expansionChance=2*(s.perks['tier'+g.tier+g.kind]||0)+(local?3*(s.perks['local'+local+g.kind]||0):0)-(trial(s)===7?6:0)
+ const talentChance=expansionChance+(s.stress<30?9*hasT(s,77):0)+(prep?9*hasT(s,78):10*hasT(s,84))+12*Number(pure)+(partner?10*hasT(s,83):0)
+ const talentPay=6*(s.perks['localPay'+local]||0)+20*hasT(s,73+g.kind)+(partner?25*hasT(s,83):0)+(prep?0:12*hasT(s,84))
+ const talentXP=8*(s.perks['localXP'+local]||0)+(g.kind===1?30*hasT(s,70):0)+(g.tier>=4?40*hasT(s,79):0)+25*Number(pure)
  const chance=Math.max(5,Math.min(98,55+zoneChance+talentChance+onboarding+specialtyEase+outfit+edge+specialty(s,g.kind)+3*Number(did(s,'public2'))+gigEdge(s,g.kind,prep)+(world(s)===0&&g.kind===2?-8:world(s)===1&&g.kind===1?6:0)+boost(s,g.kind,g.tags)+Math.round(assist(s,g.kind)*teamPower(s))+oddsBonus(s,g.kind)+toolsBonus(s,g.kind)+(g.kind===0?psyche(s).combat:0)-[0,3,8,15][injury(s)]-strain+(prep?(hasT(s,37)?20:10)+3*(p.prep||0):0)+4*(effective(s,g.i)-g.req[0])+2*(effective(s,g.j)-g.req[1])))
  const rental=g.kind===2&&g.tier>=3&&!deck(s)
  const cut=g.kind===3?premium(s):0
- const rate=(1+cut/100)*(rental?.85:1)*(g.tier>=3?[1,1.17,1.11,.96][g.kind]:1)*(trial(s)===1?.7:1)*(world(s)===2?1.15:1)*[0,1.32,1.08,1,.93,.82,.68][g.tier]*(danger&&g.tier>=3?1+dangerPremium/100:1)*(1+(zonePay+talentPay+bonus(s,'pay')+localBonus(s,g.kind)+35*hasT(s,28)+25*(hasT(s,56)&&g.tags.includes('smuggling'))+20*(g.kind===2&&has(s,8)))/100)*(helper(s) ? .85 : 1)
+ const rate=(1+cut/100)*(rental?.85:1)*(g.tier>=3?[1.04,g.tier>=5?1.26:1.13,1.13,.96][g.kind]:1)*(trial(s)===1?.7:1)*(world(s)===2?1.15:1)*[0,1.32,1.08,1,.93,.82,.68][g.tier]*(danger&&g.tier>=3?1+dangerPremium/100:1)*(1+(zonePay+talentPay+bonus(s,'pay')+localBonus(s,g.kind)+35*hasT(s,28)+25*(hasT(s,56)&&g.tags.includes('smuggling'))+20*(g.kind===2&&has(s,8)))/100)*(helper(s) ? .85 : 1)
  const stress=(n:number)=>Math.min(100-s.stress,stressCost(s,Math.round(n*[0,1,1.4,1.8,2.2,2.7,3.1][g.tier])+bonus(s,'stress')))
- const xp=(n:number,k:number)=>s.stats[g.i]===maxLevel(s)?0:Math.round(n*g.tier*(g.i===2?1.08:1)*(1+.035*Math.max(0,s.stats[g.i]-4)+.075*Math.max(0,s.stats[g.i]-8))*(1+(talentXP+(k>=3?40*hasT(s,72):0)+bonus(s,'xp')+xpRate(s,g.i))/100))
+ const xp=(n:number,k:number)=>s.stats[g.i]===maxLevel(s)?0:Math.round(n*g.tier*(g.i===2?1.12:1)*(1+.035*Math.max(0,s.stats[g.i]-4)+.075*Math.max(0,s.stats[g.i]-8))*(1+(talentXP+(k>=3?40*hasT(s,72):0)+bonus(s,'xp')+xpRate(s,g.i))/100))
  const perfect=Math.round(chance*(.15+.1*has(s,20)+.03*(p.perfect||0))),partial=Math.round((100-chance)*.4),critical=Math.max(1,Math.round((100-chance)*(.1-.01*(p.safety||0))))
  const odds=[perfect,chance-perfect,partial,100-chance-partial-critical,critical]
  const min=Math.round(g.min*rate),max=Math.round(g.max*rate)

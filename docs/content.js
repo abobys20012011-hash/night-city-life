@@ -26,7 +26,7 @@ export function validate(){
 validate()
 
 // 0.2.1 provisional half-year prices and pay per AP.
-export const economy={adult:18,needs:300,rent:500,work:600,perCool:44,shortStress:12}
+export const economy={adult:18,needs:300,rent:500,work:760,perCool:58,shortStress:12}
 check(Object.values(economy).every(v=>Number.isSafeInteger(v)&&v>0))
 
 export const tension={gig:[2,5,7,8,12],episode:3,install:6}

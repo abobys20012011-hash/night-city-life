@@ -13,7 +13,7 @@ const start=(seed=9)=>dispatch(create(['nomad','street','corpo'][seed%3],'V',see
 const adult=(seed=9)=>{
  const a=start(seed);a.run.asked=18;a.age=a.log[0].age=40;a.cred=120;a.cash=9e6;a.stats.fill(17);a.ap=6;return a
 }
-assert.deepEqual([talent,actors,Object.keys(goals),bosses,implant,quick,equipment,combos].map(v=>v.length),[85,44,29,15,100,8,110,12])
+assert.deepEqual([talent,actors,Object.keys(goals),bosses,implant,quick,equipment,combos].map(v=>v.length),[85,44,29,20,100,8,115,12])
 for(const g of implant)assert.equal(typeof g.desc,'string')
 for(const list of sets){
  const a=adult();a.stats.fill(20);a.chrome.on=a.chrome.owned=list.map(cy);validateChrome(a);saved(a)
@@ -34,12 +34,13 @@ const plus=upgrade(end,'fate')
 assert.deepEqual(upgrade(plus,'reset'),end)
 assert.equal(saved(create('nomad','Test',5,plus.legacy)).perks.fate,1)
 const counts={}
-for(let i=0;i<15;i++){
+for(let i=0;i<20;i++){
  for(let j=0;j<+(process.env.N||5);j++){
   const a=adult(j+121)
   a.stats.fill([10,15,20][j%3]);a.run.items=['EQ04','EQ07','EQ08','EQ10'];a.run.slots={primary:'EQ04',armor:'EQ07',gadget:'EQ08',accessory:'EQ10'}
   a.city.place=i===4?7:i===5?0:6;a.city.heat=100;a.run.net=6
   a.run.flags=['tower','lab','mil'];a.chrome.on=a.chrome.owned=['CY10','CY11']
+  if(i>=15)a.city.place=[0,1,5,2,6][i-15];if(i===19)a.run.wins.push("B19")
   if(i===11)a.stats[3]=18; if(i===14)a.legacy.archive=[{...end.legacy.archive[0],winsB:['B13']}]
   assert(gate(a,i),i+'gate')
   enter(a,i)
@@ -55,7 +56,7 @@ for(let i=0;i<15;i++){
   assert(!state.run.battle)
   if(j<2)saved(state)
   const stat=counts[i+1]??=[0,0]
-  if(state.run.wins.length)stat[0]++
+  if(state.run.wins.includes(bosses[i].id))stat[0]++
   stat[1]+=turns
  }
 }

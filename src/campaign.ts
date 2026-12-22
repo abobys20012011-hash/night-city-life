@@ -1,3 +1,4 @@
+import {runRoute} from './horizon.ts'
 import {reply} from './diary.ts'
 import {resolveBlock} from './city.ts'
 import {grade,chapters,pathsOfWork} from './specs.ts'
@@ -220,6 +221,7 @@ function extra(s,key,e){
  }
  if(act==='fund')return fund(s,i)
  if(act==='p2')return project(s,key)
+ if(act==='horizon'){check(/^horizon:[0-6]:[0-2]$/.test(key));return runRoute(s,i,+slot)}
  if(act==='boss')return enter(s,i)
  if(act==='final'){check(/^final:[0-3](:prep)?$/.test(key));return operation(s,i,e,slot==='prep')}
  if(act==='legend'){check(r.legend);s.end='legend';return}

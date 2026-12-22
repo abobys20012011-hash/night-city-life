@@ -37,7 +37,7 @@ test('Special events display names in the summary and archive',()=>{
 test('New awards exclude archived records and pay only once',()=>{
  const a=dispatch(adult(),{type:'retire'}).legacy
  const old=structuredClone(a.archive[0]);delete old.expandedAwards
- assert.equal(badges.length,32)
+ assert.equal(badges.length,100)
  const rows=ledger({...a,archive:[old,a.archive[0],a.archive[0]]}).rows
  assert.ok(!rows[0].fresh.includes(19));assert.ok(rows[1].fresh.includes(19));assert.deepEqual(rows[2].fresh,[])
 })

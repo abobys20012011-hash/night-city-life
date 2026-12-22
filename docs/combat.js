@@ -16,11 +16,12 @@ export const gate=(s,i)=>{
  enough&&did(s,'tower'),enough&&c.place===6,enough&&did(s,'lab'),c.heat===100||did(s,'hunt'),
  enough&&did(s,'mil'),I>=18&&r.net>=4&&deck(s),enough||did(s,'raid'),
  r.net>=5&&deck(s)&&(has(s,10)||has(s,51)),r.net>=5&&s.legacy.archive.some(v=>v.winsB.some(k=>['B13','B14','B15'].includes(k)))
+,enough&&c.place===0,enough&&c.place===1,enough&&c.place===5,enough&&c.place===2,enough&&c.place===6&&r.wins.includes("B19")
  ][i]
 }
 export function profile(s){
  const [B,R,T,I,C]=attr(s),kit=loadout(s),type=eq[s.run.slots.primary]?.[2],w=Number(s.run.slots.primary?.slice(2)||0)
- const p=kit.power||8,melee=p+4*B+R,std=p+2*B+2*R+(type==='weapon/standard'?Math.round(.5*R):0)
+ const p=kit.power||8,melee=p+4*B+R,std=p+2*B+2*R+(type==='weapon/standard'?Math.round(.75*R):0)
  const a=type==='weapon/precision'?p+B+4*R:!w||type==='weapon/melee'?melee:std
  const hp=Math.round((100+8*B)*hpFactor(s))+(kit.hp||0),armor=10*Number(grade(s,2)>=3)+2*T+(kit.armor||0),res=2*I+(kit.res||0)
  const ram=(kit.ram||0)+2*Number(grade(s,1)>=2)+Number(chapters(s,2)>=2)+Math.round((4+Math.floor(I/2)+deckStats(s)[0]+2*has(s,11)+4*has(s,12)+8*has(s,51)+4*hasT(s,59))*(hasT(s,30)?1.25:1))
@@ -29,7 +30,7 @@ export function profile(s){
 export function enter(s,i,final=false){
  check(gate(s,i)&&!s.run.battle)
  const x=profile(s),g=bosses[i],mirror=i===14
- const top=mirror?Math.max(900,Math.round(2.1*x.hp)):g.hp
+ const top=Math.round((mirror?Math.max(900,Math.round(2.1*x.hp)):g.hp)*(s.run.counters.trial===8?1.2:1))
  s.ap--
  s.run.battle={i,final,top,left:top,max:x.hp,hp:Math.max(1,Math.round(s.hp*x.hp/ceiling(s))),ram:x.ram,st:Math.round(x.st*(s.hp<=25?.65:s.hp<=55?.85:1)),
   stats:mirror?[x.R,x.I,x.armor,x.res]:g.stats,power:mirror?Math.max(72,Math.round(.78*Math.min(170,Math.max(x.a,deck(s)?x.n:0)))):g.power,round:1,cd:{},os:0,active:0,blind:false,jam:false,shield:false,fire:0,breach:0,bio:false,used:false,
@@ -51,7 +52,12 @@ export const patterns=[
  ['Охота за сигналом',3,28,'net',0,2],
  ['Ракетный залп',3,48,'dodge',15,0],
  ['Обнуление',4,34,'net',0,3],
- ['Обратный импульс',3,45,'change',12,1]
+ ['Обратный импульс',3,45,'change',12,1],
+ ['Запорный контур',3,35,'power',16,0],
+ ['Бреющий полёт',2,30,'dodge',10,0],
+ ['Гидроудар',4,60,'block',22,1],
+ ['Стирание',3,42,'attack',0,3],
+ ['Ложное пробуждение',3,55,'change',15,2]
 ]
 const answers={block:'Защита',dodge:'Уклонение',attack:'Удар',power:'Мощный',net:'Сетевой скрипт',change:'Другая атака'}
 export function pattern(i,phase=1,round=1){
@@ -70,20 +76,20 @@ export function countersMove(b,special,id){
 export function intent(s){
  const b=s.run.battle,j=b.i+1,p=100*b.left/b.top,t=b.round
  const [r,i,a,d]=b.stats
- const gates=[[],[50],[50],[50],[50],[50],[70,35],[60,25],[50],[65,30],[70,35],[50],[50],[75,50,25],[50],[50]][j]
+ const gates=[[],[50],[50],[50],[50],[50],[70,35],[60,25],[50],[65,30],[70,35],[50],[50],[75,50,25],[50],[50],[65,25],[70,35],[55,20],[80,40],[75,50,25]][j]
  const phase=1+gates.filter(k=>p<=k).length
  const special=pattern(b.i,phase,t)
  const armor=Math.max(0,a-(j===1&&p<=50?15:j===6&&p<=70?20:j===9&&p<=65||j===13&&p<=50?30:0))
  const mult=j===3&&p<=50||j===9&&p<=30?1.3:j===6&&p<=35||j===7&&p<=25||j===8&&p<=50||j===10&&p<=35?1.25:j===13?p<=25?1.4:p<=75?1.15:1:1
- const digital=[4,12,14].includes(j)||j===15&&p<=50&&deck(s)
+ const digital=[4,12,14,19].includes(j)||j===20&&phase%2===0||j===15&&p<=50&&deck(s)
  const warning=j===14&&t%4===0?'Подавление Blackwall':j===11||j===15?'Чередуй атаки':j===13?'Фаза '+['','Оценка','Полная мощность','Пролом брони','Последний рубеж'][phase]:[12,14].includes(j)&&t%3===0?'Заражение +'+(j===12?3:4):j===4&&t%3===0?'Подавление импланта':''
  return {phase,special,nextGate:gates[phase-1],digital,warning,armor,res:Math.max(0,d-(b.breach?(j===14?65:25):0)),ref:r+(j===5&&p<=50?4:0),int:i,raw:b.power*mult,
   penalty:equip(s,'EQ08')?0:j===2&&p>50&&effective(s,2)<12?20:j===7&&p<=60&&effective(s,2)<15?15:0}
 }
 const active={1:[2,5,20,10],2:[2,5,30,15],3:[3,6,35,0],4:[3,5,45,20],5:[3,6,40,0],50:[3,6,55,20],37:[0,5],33:[0,5],21:[0,3],22:[0,3],23:[0,3],24:[0,4]}
 export const techniques={
- 'weapon/melee':{id:'counter',name:'Контрудар',st:15,factor:1.72,aim:8,desc:'После защиты · входящий физический урон −30%'},
- 'weapon/standard':{id:'suppress',name:'Подавление',st:20,factor:1.04,aim:10,desc:'При попадании входящий физический урон −35%'},
+ 'weapon/melee':{id:'counter',name:'Контрудар',st:15,factor:1.84,aim:8,desc:'После защиты · входящий физический урон −30%'},
+ 'weapon/standard':{id:'suppress',name:'Подавление',st:18,factor:1.09,aim:10,desc:'При попадании входящий физический урон −35%'},
  'weapon/precision':{id:'pierce',name:'Бронебойный',st:25,factor:1.35,aim:-5,desc:'Игнорирует 55 брони · крит +10 п.п.'}
 }
 const technique=s=>techniques[eq[s.run.slots.primary]?.[2]]
@@ -178,7 +184,7 @@ export function moves(s){
 const cooldown=(s,k)=>Math.max(1,Math.ceil(active[k][1]*(has(s,15)?.6:1))-Number(has(s,14)))
 const damageAt=(raw,armor,spread,m,crit)=>Math.max(1,Math.round(raw*100/(100+armor)*spread*Math.max(.2,m)*crit))
 const damage=(s,raw,armor,m=1,crit=1)=>damageAt(raw,armor,.9+roll(s)/500,m,crit)
-export const loot=['EQ03','CY18','CY29','','EQ04','CY44','EQ05','','CY52','EQ07','','','EQ11','','EQ93']
+export const loot=['EQ03','CY18','CY29','','EQ04','CY44','EQ05','','CY52','EQ07','','','EQ11','','EQ93','EQ111','EQ112','EQ113','EQ114','EQ115']
 export const bossLP=(s,i)=>i===14&&s.legacy.archive.some(v=>v.winsB.includes('B15'))?120:bosses[i].lp
 export function rewardName(i){
  const id=loot[i]
@@ -212,7 +218,12 @@ export function fight(s,id,e){
  const sync=()=>s.hp=Math.max(1,Math.round(b.hp*ceiling(s)/b.max))
  if(id==='leave'&&roll(s)<m.flee){sync();r.battle=null;r.msg='Уход из боя · без награды';return}
  if(id==='counter'&&!y.digital)incoming=.7
- if(id==='swap'){incoming=.7;const w=r.slots.primary;r.slots.primary=r.slots.secondary;if(w)r.slots.secondary=w;else delete r.slots.secondary}
+ if(id==='swap'){incoming=.7;const w=r.slots.primary;r.slots.primary=r.slots.secondary;if(w)r.slots.secondary=w;else delete r.slots.secondary
+  // Weapon changes preserve damage and cannot generate health or stamina.
+  const next=profile(s)
+  b.hp=Math.max(1,Math.floor(b.hp*next.hp/b.max));b.max=next.hp
+  b.st=Math.min(b.st,next.st)
+ }
  if(id==='block'){incoming=.4;b.st=Math.min(x.st,b.st+30)}
  if(id==='dodge'){evaded=roll(s)<m.dodge;incoming=.8}
  if(id==='kit'){med();r.kit=false;b.used=true}

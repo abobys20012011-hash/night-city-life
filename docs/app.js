@@ -337,7 +337,7 @@ function render(top=true,scan=false){
 function navigation(){return `<nav aria-label="Разделы игры">${['life','char','cyber','gigs','more'].map(k=>btn(k,k.toUpperCase(),(tab===k||k==='more'&&!['life','char','cyber','gigs'].includes(tab))?'active':'')).join('')}${btn('turn','+6 MO','quick')}</nav>`}
 function draw(top,scan){
  stopScan?.()
- status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v1.3.0'
+ status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v1.6.0'
  if(top)scrollTo(0,0)
  if(!s){
   if(denied||broken){main.innerHTML='<h2>Сохранение недоступно</h2><p>Проверь доступ к хранилищу браузера. Данные не перезаписаны.</p>'+btn('settings','Сохранения');return}
@@ -429,7 +429,7 @@ function settings(saved=false){
  let valid=false
  try{if(point)valid=!!decode(point)}catch{}
  popup('Настройки',`<div class="settingsBody">
- <div class="row"><strong>Night City Incremental</strong><small>v1.3.0</small></div>
+ <div class="row"><strong>Night City Incremental</strong><small>v1.6.0</small></div>
  ${feedbackPanel()}
  <section class="pinSlot"><h3>Ручная точка</h3>${saved?'<small role="status" class="green">Точка сохранена</small>':''}
  ${pointInfo()}

@@ -1,3 +1,4 @@
+import {routes} from './horizon.ts'
 import {chapters} from './specs.ts'
 import {trait,earnedTraits,trial,trialDone,challengeMet,handles} from './perks2.ts'
 import {bosses,goals,actors} from './catalog.ts'
@@ -80,7 +81,9 @@ function facts(s:Life){
   return outcome&&p.visits>0?[{id:Number(key),outcome}]:[]
  })
  const personalityIds=earnedTraits.flatMap((_,i)=>trait(s,i)?[i]:[])
- return {intThreshold:true,balance99:true,discoveries:['quiet','barghestPass','duel4Win','firstChief','raidPaid0','raidPaid1','raidPaid2','raidPaid3'].filter(k=>r.flags.includes(k)),finalRewards:true,personalityIds,voices,expandedAwards:true,masters:[0,1,2,3,4].filter(i=>chapters(s,i)===3),saved100k:pendingBadge(s,8),woreFive:pendingBadge(s,9),trial:trial(s),titles:handles(s),favorite:Object.keys(r.counters).filter(k=>/^useEQ[0-9]+$/.test(k)).sort((a,b)=>r.counters[b]-r.counters[a])[0]?.slice(3)||"",economy:14,challenge:challengeMet(s),mirrorRepeat:s.legacy.archive.some(v=>v.winsB.includes('B15')),earned:s.totals.earned,careerTotal:c.shifts.reduce((v,n)=>v+n,0),friends:c.contacts.filter(p=>!p.lost&&p.bond[1]>=75).length+Object.values(r.story).filter(p=>!p.dead&&p.bond>=75).length,tiers:r.tiers,goal,winsB:r.wins,events:r.flags.filter(x=>/^(END_|final|cycleEnd)/.test(x)),born:hasT(s,35),id:identity(s),name:s.name,path:s.path,seed:s.seed,end:s.end,age:s.age,cred:s.cred,jobs:s.totals.jobs,wins:s.totals.wins,
+ const n=r.counters
+ const horizon={blocks:Object.values(r.blocks||{}).length?Array.from({length:8},(_,i)=>r.blocks[i]?.end!==undefined?1<<i:0).reduce((a,b)=>a+b):0,car:c.car,adult:c.kids.some(k=>s.age-k.born>=36),heat:c.heat,corrupt:r.corrupt,mail:n.mailCount||0,family:n.mailFamily||0,press:n.press||0,kinds:[0,1,2,3].map(i=>n['kind'+i]||0),open:routes.map((_,i)=>!!n['horizon'+i])}
+ return {horizon,intThreshold:true,balance99:true,discoveries:['quiet','barghestPass','duel4Win','firstChief','raidPaid0','raidPaid1','raidPaid2','raidPaid3'].filter(k=>r.flags.includes(k)),finalRewards:true,personalityIds,voices,expandedAwards:true,masters:[0,1,2,3,4].filter(i=>chapters(s,i)===3),saved100k:pendingBadge(s,8),woreFive:pendingBadge(s,9),trial:trial(s),titles:handles(s),favorite:Object.keys(r.counters).filter(k=>/^useEQ[0-9]+$/.test(k)).sort((a,b)=>r.counters[b]-r.counters[a])[0]?.slice(3)||"",economy:14,challenge:challengeMet(s),mirrorRepeat:s.legacy.archive.some(v=>v.winsB.includes('B15')),earned:s.totals.earned,careerTotal:c.shifts.reduce((v,n)=>v+n,0),friends:c.contacts.filter(p=>!p.lost&&p.bond[1]>=75).length+Object.values(r.story).filter(p=>!p.dead&&p.bond>=75).length,tiers:r.tiers,goal,winsB:r.wins,events:r.flags.filter(x=>/^(END_|final|cycleEnd)/.test(x)),born:hasT(s,35),id:identity(s),name:s.name,path:s.path,seed:s.seed,end:s.end,age:s.age,cred:s.cred,jobs:s.totals.jobs,wins:s.totals.wins,
   levels:s.stats.reduce((v,n,i)=>v+n-base[i],0),cash:s.cash,gear:[...s.chrome.on],kids:c.kids.length,married:c.spouse>=0,
   firms:c.biz.filter(Boolean).length,home:c.home>=0,shifts:Math.max(...c.shifts),max:s.stats.filter(x=>x>=20).length,int:s.stats[3]}
 }
@@ -131,6 +134,45 @@ export const badges:Rule[]=[
  ['Охотник стал добычей',6,'Победить Nemesis в четвёртой встрече',r=>r.discoveries.includes('duel4Win')],
  ['Четыре из четырёх',7,'Завершить все четыре рейда',r=>[0,1,2,3].every(i=>r.discoveries.includes('raidPaid'+i))]]
 export const clues=['Иногда полвека тишины громче славы.','У старшего пса есть пропуск. Испытай его дома.','Последнее слово в давней вражде должно остаться за тобой.','Для последнего рейда пригодится собственная лаборатория.']
+// Stable order: four old secrets, 21 new ones, then 47 public achievements.
+const districtNames=['Watson','Westbrook','City Center','Heywood','Santo Domingo','Pacifica','Dogtown','Badlands']
+branches.push('Horizon')
+const methods=['бой','скрытность','сеть','переговоры']
+districtNames.forEach((name,z)=>{
+ node(9,'localPay'+z,name+' · заказчики','Районные заказы · +6% к оплате',[6])
+ node(9,'localXP'+z,name+' · практика','Районные заказы · +8% XP',[8],'localPay'+z)
+ methods.forEach((m,k)=>node(9,'local'+z+k,name+' · '+m,'+3 п.п. к этому подходу в районе',[9],'localXP'+z))
+})
+for(let t=1;t<=6;t++)methods.forEach((name,k)=>node(8,'tier'+t+k,'Тир '+t+' · '+name,'+2 п.п. к этому подходу на данном тире',[3+t*2],t===1?'luck':'tier'+(t-1)+k))
+routes.forEach(([name],i)=>node(9,'map'+i,name,'Подготовка финальной операции стоит 1 AP вместо 2',[12]))
+routes.forEach((t,i)=>{
+ for(let j=0;j<2;j++){
+  const k=i*2+j,flag='END_horizon'+k,title=t[5+j*3]
+  endings.push([title,22+4*j,t[6+j*3],r=>r.end==='legend'&&r.events?.includes(flag)])
+  badges.push(['След · '+title,5,'Открыть развязку «'+title+'»',r=>!!r.horizon&&r.events.includes(flag)])
+  clues.push(t[0]+(j?' · найди обходной путь':' · выбери прямой путь'))
+ }
+})
+const hidden=[
+ ['Последний автобус','Пройти 8 районов без машины',h=>h.blocks===255&&!h.car],
+ ['Сухой закон','Победить Водолея без хрома на момент финала',(h,r)=>r.winsB.includes('B18')&&!r.gear.length],
+ ['Две частоты','Победить Ласточку и Цензора за одну жизнь',(h,r)=>r.winsB.includes('B17')&&r.winsB.includes('B19')],
+ ['Родительский комитет','Завершить 5 семейных историй и вырастить ребёнка',h=>h.family>=5&&h.adult],
+ ['Без купюр','Продать 12 репортажей и закончить жизнь без розыска',h=>h.press>=12&&!h.heat],
+ ['Чистый лист','Победить Полночь при нулевом заражении в финале',(h,r)=>r.winsB.includes('B20')&&!h.corrupt],
+ ['Запасной выход','Подготовить три финальные операции и уйти на покой',(h,r)=>h.open.filter(Boolean).length>=3&&r.end==='retire']
+]
+hidden.forEach(([name,desc,test],i)=>{
+ badges.push([name,6,desc,r=>!!r.horizon&&test(r.horizon,r)])
+ clues.push(['Восемь районов пешком','Победи у воды и попрощайся с металлом','Сведи в одном эфире певицу и цензора','Дождись совершеннолетия после пяти семейных писем','После дюжины публикаций сбрось хвост','После полуночи очисти сеть','Подготовь три плана, но выбери пенсию'][i])
+})
+function badge(name,desc,test){badges.push([name,2,desc,r=>!!r.horizon&&test(r.horizon,r)])}
+districtNames.forEach((name,i)=>badge('Свой · '+name,'Завершить историю района '+name,h=>!!(h.blocks&(1<<i))))
+bosses.slice(15).forEach(b=>badge('Трофей · '+b.name,'Победить · '+b.name,(h,r)=>r.winsB.includes(b.id)))
+for(let t=0;t<6;t++)badge('Специалист тира '+(t+1),'Выиграть 5 заказов тира '+(t+1),(h,r)=>r.tiers[t]>=5)
+routes.forEach(([name],i)=>badge('План · '+name,'Подготовить операцию «'+name+'»',h=>h.open[i]))
+methods.forEach((m,i)=>[5,15,30,60].forEach(n=>badge(m+' · '+n,'Победы в заказах этого типа · '+n,h=>h.kinds[i]>=n)))
+;[3,8,15,25,40].forEach(n=>badge('Письма · '+n,'Завершить личные истории · '+n,h=>h.mail>=n))
 export function awardStatus(s:Life){
  const r=facts(s)
  const values={0:[r.wins,1],1:[r.wins,25],2:[r.cred,10],3:[r.cred,100],4:[r.max,1],5:[r.max,2],7:[r.firms,1],8:[r.cash,100000],9:[r.gear.length,5],10:[r.shifts,10],11:[r.age/2,80],12:[r.winsB.length,1],13:[r.winsB.length,5],16:[r.tiers.filter(Boolean).length,6],17:[r.friends,3],18:[r.firms,4],19:[r.cash,1e6],20:[r.masters.length,1],25:[r.masters.length,2],26:[new Set(r.events.filter(k=>/^final[1-4]$/.test(k))).size,4],27:[(r.voices||[]).filter(v=>v.outcome==='ally').length,2]}
@@ -164,7 +206,8 @@ export function ledger(p:Profile){
  const seen=new Set<number>(),won=new Set<number>()
  let total=0
  const rows=p.archive.map(r=>{
-  const ending=endings.findIndex(e=>e[3](r)),first=!seen.has(ending)
+  const chosen=endings.findIndex((e,i)=>i>=16&&e[3](r))
+  const ending=chosen>=16?chosen:endings.findIndex(e=>e[3](r)),first=!seen.has(ending)
   seen.add(ending)
   const fresh:number[]=[]
   badges.forEach((b,i)=>{if((i<12||i<24&&r.expandedAwards||i>=24&&r.discoveries)&&!won.has(i)&&b[3](r)){won.add(i);fresh.push(i)}})
@@ -232,12 +275,17 @@ export function validateProfile(p:Profile,perks:Tree){
   if(r.intThreshold!==undefined)check(r.intThreshold===true)
   if(r.balance99!==undefined)check(r.balance99===true&&Array.isArray(r.masters))
   if(r.discoveries!==undefined)check(Array.isArray(r.discoveries)&&r.discoveries.every(k=>typeof k==='string'&&/^(quiet|barghestPass|duel4Win|firstChief|raidPaid[0-3])$/.test(k))&&new Set(r.discoveries).size===r.discoveries.length&&Array.isArray(r.masters))
+  if(r.horizon!==undefined){
+   const h=r.horizon
+   check(h&&[h.blocks,h.mail,h.family,h.press].every(v=>Number.isSafeInteger(v)&&v>=0)&&h.blocks<=255&&h.mail<=50&&h.family<=10&&h.press<=50&&[h.adult,h.car].every(b=>typeof b==='boolean')&&[h.heat,h.corrupt].every(v=>Number.isFinite(v)&&v>=0&&v<=100))
+   check(Array.isArray(h.open)&&h.open.length===7&&h.open.every(v=>typeof v==='boolean')&&Array.isArray(h.kinds)&&h.kinds.length===4&&h.kinds.every(v=>Number.isSafeInteger(v)&&v>=0))
+  }
   if(r.finalRewards!==undefined)check(r.finalRewards===true)
   if(r.personalityIds!==undefined)check(Array.isArray(r.personalityIds)&&r.personalityIds.length<=earnedTraits.length&&r.personalityIds.every(i=>Number.isInteger(i)&&i>=0&&i<earnedTraits.length)&&new Set(r.personalityIds).size===r.personalityIds.length)
   if(r.voices!==undefined)check(Array.isArray(r.voices)&&r.voices.length<=actors.length&&r.voices.every(v=>v&&Number.isInteger(v.id)&&v.id>=0&&v.id<actors.length&&['lost','cut','close','ally','resolved','broken'].includes(v.outcome))&&new Set(r.voices.map(v=>v.id)).size===r.voices.length)
   if(r.masters!==undefined)check(Array.isArray(r.masters)&&r.masters.length<=5&&new Set(r.masters).size===r.masters.length&&r.masters.every(i=>Number.isInteger(i)&&i>=0&&i<=4))
   if(r.economy===14)check(typeof r.challenge==='boolean'&&typeof r.mirrorRepeat==='boolean')
-  if(r.trial!==undefined)check(Number.isInteger(r.trial)&&r.trial>=0&&r.trial<=6&&(!r.trial||ids.size>=2))
+  if(r.trial!==undefined)check(Number.isInteger(r.trial)&&r.trial>=0&&r.trial<=8&&(!r.trial||ids.size>=2))
   if(r.titles!==undefined)check(Array.isArray(r.titles)&&r.titles.every(v=>typeof v==='string'))
   if(r.favorite)check(/^EQ[0-9]+$/.test(r.favorite))
   if(r.economy===12||(r.economy===13||r.economy===14)){

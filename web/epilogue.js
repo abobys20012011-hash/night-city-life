@@ -58,6 +58,7 @@ export function chaptersFor(r){
  return [...new Set([first,'mirror','END_B14','END_SK06',...keys])].filter(k=>keys.has(k))
 }
 export function headline(row){
+ if(row.ending>=16)return endings[row.ending][0]
  const key=chaptersFor(row.r)[0]
  return key?specials[key][0]:endings[row.ending][0]
 }
@@ -65,8 +66,8 @@ const fold=(title,text)=>'<details><summary>'+title+'</summary>'+text+'</details
 const story=([name,text])=>'<h2>'+name+'</h2><p>'+text+'</p>'
 export function epilogue({r,ending},fate,finales){
  const keys=chaptersFor(r),base=endings[ending]
- const main=keys.length?specials[keys[0]]:[base[0],ordinary[ending]]
- const extra=keys.slice(1).map(k=>fold(specials[k][0],'<p>'+specials[k][1]+'</p>')).join('')
+ const main=ending>=16?[base[0],base[2]]:keys.length?specials[keys[0]]:[base[0],ordinary[ending]]
+ const extra=keys.slice(ending>=16?0:1).map(k=>fold(specials[k][0],'<p>'+specials[k][1]+'</p>')).join('')
  const news=r.events.map(k=>{
   if(/^cycleEnd[0-5]$/.test(k)){const i=+k.slice(-1);return '<p><b>'+fate[i]+'</b> · '+cycles[i]+'</p>'}
   if(/^final[1-4]$/.test(k)){const i=+k.slice(-1)-1;return '<p><b>'+finales[i]+'</b> · '+operations[i]+'</p>'}
@@ -76,6 +77,6 @@ export function epilogue({r,ending},fate,finales){
  const people=(r.voices||[]).map(v=>'<p><b>'+actors[v.id][0]+'</b> · '+(v.outcome==='ally'?'Союзник · '+memories[v.id]:v.outcome==='resolved'?memories[v.id]:reactions[v.outcome])+'</p>').join('')
  const family=r.kids?'<p>В семейном альбоме появилась папка с твоим именем. Детей в семье · '+r.kids+'.</p>':r.married?'<p>На обороте свадебной фотографии сохранились два отпечатка пальцев.</p>':''
  return '<section class="epilogue"><small>ЭПИЛОГ</small>'+story(main)+
- (keys.length?fold('Судьба · '+base[0],'<p>'+ordinary[ending]+'</p>'):'')+extra+news+
+ (keys.length&&ending<16?fold('Судьба · '+base[0],'<p>'+ordinary[ending]+'</p>'):'')+extra+news+
  (people||family?fold('Личные связи',family+people):'')+'</section>'
 }

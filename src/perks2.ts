@@ -1,4 +1,4 @@
-export const trials=['Без испытания','Hard Times · гиги −30%','Fragile Mind · стресс +25%','Chrome Rejection · нагрузка хрома +50%','Most Wanted · HEAT +50%','Mortal · риск смерти +25%','True Beginner · без дерева Legacy и скрытых талантов']
+export const trials=['Без испытания','Hard Times · гиги −30%','Fragile Mind · стресс +25%','Chrome Rejection · нагрузка хрома +50%','Most Wanted · HEAT +50%','Mortal · риск смерти +25%','True Beginner · без дерева Legacy и скрытых талантов','Слепая зона · шанс заказов −6 п.п.','Тяжёлый вес · боссы +20% HP']
 export const trial=s=>s.run.counters.trial||0
 export const earnedTraits=['Параноик · скрытность +5 п.п., стресс +10%','Ветеран · боевые заказы +5 п.п.','Хромозависимый · вместимость +5, нагрузка хрома +10%','Бесстрашный · стресс −10%','Хладнокровный · COOL +1, рост отношений −15%','Любимец судьбы · гиги +2 п.п.','Призрак сети · сеть +5 п.п.','Сломленный · снятие стресса отдыхом −15%','Дипломат · переговоры +4 п.п.','Следопыт · скрытность +3 п.п.','Тактик · подготовка даёт ещё +3 п.п.','Универсал · все заказы +2 п.п.']
 const milestones=[
@@ -35,8 +35,8 @@ export const estates=[
  ['Штаб в Сити-центре',1000000,'Нужны база и управляющая компания. Один дополнительный командный контракт за ход при наличии свежей группы. +20% к доле игрока.']
 ]
 export const property=(s,i)=>s.run.flags.includes('estate'+i)
-export const challengeGoals=['','20 побед в гигах','Достичь 60 стресса','Установить 3 разные модели хрома','Набрать 60 HEAT','3 опасных гига или победа над боссом','Прожить без улучшений Legacy']
-export const challengeMet=s=>!![false,s.totals.wins>=20,s.run.flags.includes('stress60'),s.run.flags.filter(k=>/^wornCY[0-9]{2,3}$/.test(k)).length>=3,s.run.flags.includes('heat60'),s.run.counters.dangerous>=3||s.run.wins.length>0,true][trial(s)]
+export const challengeGoals=['','20 побед в гигах','Достичь 60 стресса','Установить 3 разные модели хрома','Набрать 60 HEAT','3 опасных гига или победа над боссом','Прожить без улучшений Legacy','Победить на 4 разных тирах','Победить двух боссов']
+export const challengeMet=s=>!![false,s.totals.wins>=20,s.run.flags.includes('stress60'),s.run.flags.filter(k=>/^wornCY[0-9]{2,3}$/.test(k)).length>=3,s.run.flags.includes('heat60'),s.run.counters.dangerous>=3||s.run.wins.length>0,true,s.run.tiers.filter(Boolean).length>=4,s.run.wins.length>=2][trial(s)]
 export const trialDone=r=>r.trial&&r.age>=80&&(r.wins>=20||r.shifts>=25)
 export const invested=s=>estates.reduce((sum,x,i)=>sum+(property(s,i)?x[1]:0),0)
 

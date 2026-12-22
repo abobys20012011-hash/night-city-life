@@ -14,7 +14,7 @@ function adult(){
 const retire=s=>decode(encode(dispatch(s,{type:'retire'}),1))
 test('All base stories, every special chapter and all 16384 subsets',()=>{
  const keys=Object.keys(specials)
- assert.equal(keys.length+endings.length,30)
+ assert.equal(keys.length+endings.length,44)
  const r={events:[],winsB:[],goal:''}
  for(let i=0;i<endings.length;i++){
   const html=epilogue({r,ending:i},[],[])
@@ -38,7 +38,7 @@ test('Completed ambition leads, other victories persist and LP preview matches s
  assert.equal(chaptersFor(row.r).length,4)
  const html=summary(n)
  for(const name of ['Smasher Slayer','По ту сторону стекла','A New Legend','Адам Смэшер'])assert.ok(html.includes(name))
- assert.match(page(n,'archive'),/Эпилоги · 5 \/ 30/)
+ assert.match(page(n,'archive'),/Эпилоги · 5 \/ 44/)
 })
 test('Old records without contact snapshots keep LP and hide locked titles',()=>{
  const n=retire(adult()),total=ledger(n.legacy).total

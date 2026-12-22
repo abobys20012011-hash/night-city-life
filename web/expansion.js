@@ -39,6 +39,14 @@ export function menu(sections){
  }).join('')+'</div>'
 }
 export const fast=s=>`<div class="shortcuts">${['goal','ops','arena','auto'].map(jump).join('')}</div>`
+import {routes,routeState} from './horizon.js'
+function horizons(s){
+ return card('После полуночи · 7 операций','<p>С 18 лет. Подготовка открывает выбор через полгода. Решение завершает жизнь. Можно отложить его и подготовить другие операции.</p>'+routes.map((t,i)=>{
+  const p=routeState(s,i)
+  const action=!p.started?button('x:horizon:'+i+':0',t[2]+' · '+p.cost+' AP',t[1],!p.entry||s.age<36||s.ap<p.cost):!p.ready?'<p>Продолжение через полгода</p>':[1,2].map(j=>button('confirm:horizon:'+i+':'+j,t[j===1?4:7]+' · 1 AP','Завершить жизнь · '+(j===1?'22 LP':t[3]+' · 26 LP'),!s.ap||j===2&&!p.alt)).join('')
+  return details((p.ready?'◆ ':p.entry?'✓ ':'')+t[0],action)
+ }).join(''))
+}
 const enemies=bosses.map(b=>b.req)
 export function warn(s,i){
  const g=bosses[i]
@@ -150,7 +158,7 @@ function legacy(s,key,branch){
  if(key==='awards'){
   const status=awardStatus(s)
   const entries=badges.map(([name,v,desc],i)=>{
-   const {met,progress}=status[i],won=l.won.has(i),hidden=i>=28&&!won&&!met
+   const {met,progress}=status[i],won=l.won.has(i),hidden=i>=28&&i<53&&!won&&!met
    const info=!s.end&&!won&&!met&&progress&&!hidden?'<br>'+progress.map(n=>n.toLocaleString('ru-RU')).join(' / ')+'<progress max="'+progress[1]+'" value="'+Math.min(...progress)+'"></progress>':''
    return line((won?'✓ ':met?'◆ ':'')+(hidden?'Секрет '+(i-27):name)+'<small>'+(hidden?clues[i-28]:desc)+info+'</small>',v+' LP')
   })
@@ -163,16 +171,24 @@ function legacy(s,key,branch){
    '<div class="nextAward"><span>'+badges[i][0]+'</span><b>'+badges[i][1]+' LP</b><small>'+badges[i][2]+' · осталось '+left.toLocaleString('ru-RU')+'</small><progress max="1" value="'+status[i].progress[0]/status[i].progress[1]+'"></progress></div>'
   ).join('')):''
   const group=(a,b,title)=>card(title+' · '+entries.slice(a,b).filter((_,j)=>l.won.has(a+j)).length+'/'+(b-a),entries.slice(a,b).join(''))
-  return hero+near+'<p>◆ Условие выполнено сейчас. Награда за первое открытие начисляется в финале с учётом множителей жизни.</p>'+group(0,28,'Достижения')+group(28,32,'Секреты')+card('Судьбы · '+l.seen.size+'/'+endings.length,endings.map(([n,v],i)=>line(l.seen.has(i)?n:'???',l.seen.has(i)?v+' LP':'—')).join(''))+card('Открытия',p.keys.map(k=>/^T\d+$/.test(k)?talent[+k.slice(1)]?.[0]||k:bosses.find(b=>b.id===k)?.name||goals[k]?.[0]||(k==='canto'?'Схема Canto':k)).join(' · ')||'Пока нет')
+  return hero+near+'<p>◆ Условие выполнено сейчас. Награда за первое открытие начисляется в финале с учётом множителей жизни.</p>'+group(0,28,'Достижения')+group(53,100,'Новые достижения')+group(28,53,'Секреты')+card('Судьбы · '+l.seen.size+'/'+endings.length,endings.map(([n,v],i)=>line(l.seen.has(i)?n:'???',l.seen.has(i)?v+' LP':'—')).join(''))+card('Открытия',p.keys.map(k=>/^T\d+$/.test(k)?talent[+k.slice(1)]?.[0]||k:bosses.find(b=>b.id===k)?.name||goals[k]?.[0]||(k==='canto'?'Схема Canto':k)).join(' · ')||'Пока нет')
  }
  const n=t.cap||0,price=nodes.cap.cost[n]
  const capacity=card(nodes.cap.name+' · '+n+'/'+nodes.cap.cost.length,
   '<p>Сейчас +'+metrics(s).legacyCap+' · В следующей жизни +'+5*n+'</p>'+
   (price?button('perk:cap','Добавить +5 · <b class="gold">'+price+' LP</b>','Со следующей жизни · +'+(5*n)+' → +'+(5*n+5)+(l.free<price*100?' · Не хватает '+lp(price*100-l.free):''),l.free<price*100):'<p class="green">Максимум · +30</p>'))
- return hero+capacity+'<p>Покупки и сброс меняют следующую жизнь. Каждая ступень добавляет указанный эффект.</p><div class="branches">'+branches.map((n,i)=>button('branch:'+i,n,'',false,branch===i?'chosen':'')).join('')+'</div>'+Object.entries(nodes).filter(([k,v])=>k!=='cap'&&v.branch===branch).map(([k,v])=>{
- const n=t[k]||0,cost=v.cost[n],parent=v.parent
- return actionNode(k,v,n,cost,parent,t,l)
- }).join('')+(spent(t)?button('confirm:reset','Сбросить · вернуть '+lp(spent(t))):'')+details('Активно в этой жизни',Object.entries(s.perks).map(([k,v])=>line(nodes[k].name,v)).join('')||'Нет улучшений')
+ const groups=new Map()
+ for(const [k,v] of Object.entries(nodes)){
+  if(k==='cap'||v.branch!==branch)continue
+  const label=branch===9?(k.startsWith('map')?'Финальные операции':v.name.split(' · ')[0]):k.startsWith('tier')?v.name.split(' · ')[0]:''
+  if(!groups.has(label))groups.set(label,[])
+  groups.get(label).push([k,v])
+ }
+ const branchHTML=[...groups].map(([label,list])=>{
+  const body=list.map(([k,v])=>actionNode(k,v,t[k]||0,v.cost[t[k]||0],v.parent,t,l)).join('')
+  return label?details(label+' · '+list.filter(([k])=>t[k]).length+'/'+list.length,body):body
+ }).join('')
+ return hero+capacity+'<p>Покупки и сброс меняют следующую жизнь. Каждая ступень добавляет указанный эффект.</p><div class="branches">'+branches.map((n,i)=>button('branch:'+i,n,'',false,branch===i?'chosen':'')).join('')+'</div>'+branchHTML+(spent(t)?button('confirm:reset','Сбросить · вернуть '+lp(spent(t))):'')+details('Активно в этой жизни',Object.entries(s.perks).map(([k,v])=>line(nodes[k].name,v)).join('')||'Нет улучшений')
 }
 function actionNode(k,v,n,cost,parent,t,l){
  if(parent&&!t[parent]){
@@ -212,7 +228,7 @@ export function page(s,key,branch){
  }
  if(key==='ops'){
   const ops=operations(s)
-  body=card('Контур · NET '+r.net+'/6',`<p>Заражение ${r.corrupt}% · ${deck(s)?'Кибердек подключён':'Для развития NET нужен кибердек'}</p>${deck(s)?'':button('decks','Кибердеки · от 600 €$')}<small>NET с 16 лет · остальные операции с 18 · 1 AP. При неудаче стресс растёт. Задания наставников в «Историях» ускоряют прокачку. Для нового этапа повтори попытку.</small>`)+
+  body=horizons(s)+card('Контур · NET '+r.net+'/6',`<p>Заражение ${r.corrupt}% · ${deck(s)?'Кибердек подключён':'Для развития NET нужен кибердек'}</p>${deck(s)?'':button('decks','Кибердеки · от 600 €$')}<small>NET с 16 лет · остальные операции с 18 · 1 AP. При неудаче стресс растёт. Задания наставников в «Историях» ускоряют прокачку. Для нового этапа повтори попытку.</small>`)+
   card('Break the Cycle',did(s,'cycleDone')?fate.find((v,i)=>did(s,'cycleEnd'+i)):r.story[0]?.bond<0?'Контакт потерян':r.story[0]?cycle[r.counters.cycle||0]:jump('people')+'<small>Познакомься с Дэвидом при Cred 15</small>')+
   card('Операции',ops.sort((a,b)=>Number(b.ready)-Number(a.ready)).map(o=>action('op:'+o.id,o.label+' · '+pct(o.p),[o.need,o.i>=0?attributes[o.i]+' '+attr(s)[o.i]+' / '+o.d:'',o.cost?cash(o.cost):''].filter(Boolean).join(' · '),!o.ready)).join('')||'Все выполнены')+
   card('Финальные контракты','<p>Завершено · '+finales.filter((_,i)=>did(s,'final'+(i+1))).length+'/4 · +'+finalReward(r.flags)+' LP</p><small>За 1 / 2 / 3 / 4 победы в этой жизни всего 8 / 20 / 36 / 55 LP после множителей. Для первых трёх контрактов выбери подход перед стартом.</small>'+finales.map((name,i)=>button('confirm:final:'+i,name,did(s,'final'+(i+1))?'Завершено':['Коды штаба · Cred 70','Canto · NET 5','Архив · Cred 60',r.wins.includes('B13')?'Уже побеждён в этой жизни':'Cred 50 или коды штаба'][i],!canFinal(s,i))).join(''))+
@@ -253,7 +269,7 @@ export function confirmation(s,id){
   if(key==='final')msg+=' Победа даст статус легенды и войдёт в зачёт финальных контрактов.'
   if(key==='boss'&&i===12)msg+=' Победа здесь закроет финальный контракт со Смэшером до следующей жизни. Для статуса легенды заходи через «Операции».'
  }
- if(['legend','retire','escape'].includes(key))msg='Жизнь завершится. '+endPreview(s,id)
+ if(['legend','retire','escape','horizon'].includes(key))msg='Жизнь завершится. '+endPreview(s,id)
  if(key==='fund')msg=builds[i][0]+' · списать '+cash(builds[i][1])+'? '+builds[i][2]+'. Вклад не возвращается.'
  if(key==='route'){
   const {ids,price}=route(s.legacy.tree,arg)

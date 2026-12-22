@@ -16,8 +16,8 @@ function start(){
 const reload=s=>decode(encode(s,1))
 test('gear and links',()=>{
  assert.equal(new Set(implant.map(x=>x.id)).size,100)
- assert.equal(equipment.filter(x=>x[2].startsWith('weapon')).length,60)
- assert.equal(new Set(equipment.map(x=>x[0])).size,110)
+ assert.equal(equipment.filter(x=>x[2].startsWith('weapon')).length,61)
+ assert.equal(new Set(equipment.map(x=>x[0])).size,115)
  links.forEach((ids,j)=>{
  const s=start(),k=[2,3,0,2,1][j]
  s.chrome.on=ids.map(v=>'CY'+v)

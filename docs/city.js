@@ -56,7 +56,7 @@ export const homes=['Квартира','Апартаменты','Пентхау�
 export const prices=[8500,28500,72000,125000]
 export const firms=['Клуб','Клиника','Дата-центр','Промышленный цех']
 export const baseCost=[15000,27000,43000,62000]
-const revenues=[[0,900,2200,6200],[0,1400,3650,10800],[0,2050,5400,15900],[0,2600,7600,21600]]
+const revenues=[[0,1000,2200,4750],[0,1550,3650,8250],[0,2250,5400,11900],[0,2850,7400,16200]]
 const wages=[0,350,550,900]
 export function ledger(s     ){
  const c=s.city
@@ -68,7 +68,8 @@ export function ledger(s     ){
  const lines=c.biz.map((level,i)=>{
   const disrupted=level>0&&((Math.imul(s.seed+17*i,2654435761)^Math.imul(s.age,1597334677))>>>0)%100<Math.max(2,danger[c.place]*3+heat(s)*2-(c.home===3?8:0))
   const staffed=c.staff[i]||c.managed[i]===s.age
-  const gross=level&&staffed&&(!disrupted||property(s,3))?Math.round((disrupted?.6:1)*revenues[i][level]*(news(s)===2?.65:1)*(1+.05*(s.perks.profit||0)+.2*hasT(s,22))):0
+  const activeRevenue=level===3&&s.run.counters.audit===s.age&&news(s)!==4?[6200,10800,15900,21600][i]:revenues[i][level]
+  const gross=level&&staffed&&(!disrupted||property(s,3))?Math.round((disrupted?.6:1)*activeRevenue*(news(s)===2?.65:1)*(1+.05*(s.perks.profit||0)+.2*hasT(s,22))):0
   return {gross,disrupted,wage:c.staff[i]*wages[level]}
  })
  // Recompute in descending order so that hiring order cannot change the bill.
@@ -143,7 +144,7 @@ export function deals(s     ){
   const dept=company(s,i),reliable=!risky&&c.rep[dept]>=50
   const seniority=r===3?Math.max(0,Math.min(64,c.shifts[i]-15))*225:0
   const skill=r===3?Math.max(0,s.stats[stats[i]]-8)*870:0
-  const rate=Math.round(([1650,3350,6750,11200][r]+i*25+seniority+skill)*(1+.1*(s.perks.salary||0)+.25*hasT(s,51))*(risky?1.3:reliable?1.1:1)*(news(s)===2?.8:1))
+  const rate=Math.round(([1850,3750,7050,11200][r]+i*25+seniority+skill)*(1+.1*(s.perks.salary||0)+.25*hasT(s,51))*(risky?1.3:reliable?1.1:1)*(news(s)===2?.8:1))
   const pay=(s.run.counters['premium'+i]||0)>c.shifts[i]?Math.round(rate*1.1):rate
   add('job'+i,jobs[i][r],w=>{w.career=i;w.shifts[i]++;w.shiftAt=s.age;w.heat=clamp(w.heat+h);rep(w,dept,4)},{
    ap:2,pay,i:stats[i],xp:[205,265,350,455][r],stress:risky?9:6,reason:adult||(i===10&&place!==6?'Смена только в Догтауне':blockedUntil(s,i)>s.age?'Повторный найм через '+(blockedUntil(s,i)-s.age)*6+' мес.':c.shiftAt===s.age?'Смена уже прошла':c.rep[dept]<=-40?'Работодатель отказал':''),
@@ -177,7 +178,7 @@ export function deals(s     ){
   const b=ledger(s)
   const full=ledger({...s,run:{...s.run,counters:{...s.run.counters,audit:s.age}}})
   const net=full.profit-b.profit
-  add('audit','Провести ревизию сети',()=>{},{ap:2,reason:!net?'Экономии нет':'',info:'Снять комиссию до конца хода · сейчас +'+net+' €$ к прогнозу'})
+  add('audit','Провести ревизию сети',()=>{},{ap:2,reason:!net?'Экономии нет':'',info:'Снять комиссию и повысить выручку предприятий III уровня до конца хода · сейчас +'+net+' €$ к прогнозу'})
  }
  firms.forEach((name,i)=>{
   const level=c.biz[i]

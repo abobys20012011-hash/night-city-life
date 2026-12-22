@@ -84,7 +84,7 @@ test('A spouse and crew retain bonds for 12 turns, friends for eight',()=>{
 })
 test('Repriced chrome keeps discounted historical receipts, rejects other amounts',()=>{
  const changes=Object.values(gear).filter(g=>g.price!==g.previousPrice)
- assert.equal(changes.length,9)
+ assert.equal(changes.length,35)
  for(const g of changes){
   const s=setup();s.legacy.keys.push('B11','B12','B08')
   const a=dispatch(s,{type:'buy',id:g.id})
