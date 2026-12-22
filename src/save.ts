@@ -1,3 +1,4 @@
+import {verifyDiary} from './diary.ts'
 import {verifyDeep} from './district.ts'
 import {trial,legendNames} from './perks2.ts'
 import {validateJob} from './careers.ts'
@@ -61,6 +62,7 @@ export function decode(raw:string):Life{
  if(trial(s)){check(integer(trial(s),6)&&s.legacy.archive.length>=2);b.run.counters.trial=trial(s)}
  if(s.run.routines)b.run.routines=s.run.routines
  validateCity(s)
+ verifyDiary(s)
  if(s.run.blocks!==undefined){
   check(s.run.blocks&&Object.getPrototypeOf(s.run.blocks)===Object.prototype)
   for(const [z,p] of Object.entries(s.run.blocks))check(/^[0-7]$/.test(z)&&p&&integer(p.at,s.age)&&p.at>=32&&integer(p.side,1)&&(p.end===undefined||integer(p.end,1)&&s.age>=p.at+2))

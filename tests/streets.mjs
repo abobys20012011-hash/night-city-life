@@ -41,7 +41,9 @@ test('8 districts × 2 leads × 2 endings, including reload and replay',()=>{
   assert.equal(t.ap,4)
   assert.equal(after.zonePay-before.zonePay,b*12)
   assert.equal(after.zoneChance,b?0:5)
-  assert.ok(b?after.min>before.min:after.chance===Math.min(98,before.chance+5))
+  assert.ok(t.run.flags.includes("trait36"))
+  if(b)assert.ok(after.min>before.min)
+  assert.equal(after.chance,Math.min(98,before.chance+(b?0:5)+Number(g.kind===1)))
   assert.throws(()=>step(t,b,1))
   t.run.blocks[z].end=2
   assert.throws(()=>reload(t))

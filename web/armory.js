@@ -35,7 +35,7 @@ const tabs=(key,opts,selected)=>'<div class="filters">'+Object.entries(opts).map
 function tile(s,row){
  const [id,name,,grade,price]=row,[label,color]=grades[grade],wear=Object.values(s.run.slots).includes(id)
  const boss=bosses.find(b=>b.id===price)
- const status=wear?'Надето':s.run.items.includes(id)?'В наличии':boss?boss.name:cash(price)
+ const status=wear?'Надето':s.run.items.includes(id)?'В наличии':boss?boss.name:price==='DISTRICT'?'8 историй районов':cash(price)
  return '<button class="armTile" style="--tone:'+color+'" data-do="arm:open:'+id+'"><small>'+label+' · '+kind(row)+'</small>'+icon(row)+'<strong>'+name+'</strong><span>'+desc(row)+'</span><b>'+status+'</b></button>'
 }
 export function arsenal(s){
@@ -75,7 +75,8 @@ function inspect(s,id,slot){
  if(own){
   actions=btn('x:equip:'+id+':'+slot,removing?'Снять':weapon?'Взять · '+slots[slot]:'Надеть','primary')
   if(!worn&&resale(id))actions+=btn('arm:sell:'+id,'Продать · '+cash(resale(id)))
- }else if(boss>=0)actions=btn('track:'+boss,'Победить · '+bosses[boss].name+' ›<small>'+bosses[boss].req+'</small>','option')
+ }else if(price==='DISTRICT')actions='Заверши все 8 историй районов в LIFE'
+ else if(boss>=0)actions=btn('track:'+boss,'Победить · '+bosses[boss].name+' ›<small>'+bosses[boss].req+'</small>','option')
  else{
   const reason=s.age<32?'С 16 лет':s.cash<price?'Не хватает '+cash(price-s.cash):''
   actions='<p>Цена <b class="gold">'+cash(price)+'</b> · '+(reason||'Останется '+cash(s.cash-price)+' · после счетов '+cash(budget(s).after-price)+(budget(s).after<price?' · не хватит на счета':''))+'</p>'+btn('x:shop:'+id+':'+slot,weapon?'Купить · '+slots[slot]:'Купить и надеть','primary',!!reason)+btn('x:shop:'+id,'Купить в гардероб','',!!reason)

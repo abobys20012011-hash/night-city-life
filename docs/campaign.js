@@ -1,3 +1,4 @@
+import {reply} from './diary.js'
 import {resolveBlock} from './city.js'
 import {grade,chapters,pathsOfWork} from './specs.js'
 import {evolve,deliver,fund} from './living.js'
@@ -211,7 +212,8 @@ function extra(s,key,e){
  if(r.battle){check(act==='fight');return fight(s,arg,e)}
  if(r.choice){check(act==='goal');return choose(s,arg)}
  if(r.encounter){check(act==='resolve');if(r.encounter.k===8){resolveDeep(s,i);if(r.encounter)e.step=true;return};if(r.encounter.k===7)return answerJob(s,i,e);if(r.encounter.k===6)return answer(s,i,e);return resolve(s,i)}
- if(act==='block'){check(/^block:[0-7]:[01]:[01]$/.test(key));return resolveBlock(s,i,+slot,+key.split(':')[3])}
+ if(act==='mail'){check(/^mail:([0-9]|[1-4][0-9]):[01]:[01]$/.test(key));return reply(s,i,+slot,+key.split(':')[3])}
+ if(act==='block'){check(/^block:[0-7]:[01]:[01]$/.test(key));resolveBlock(s,i,+slot,+key.split(':')[3]);if(Object.values(r.blocks).filter(p=>p.end!==undefined).length===8&&!r.items.includes('EQ110')){give(s,'EQ110');r.msg+=' · Медаль района'};return}
  if(act==='special'){
   check(/^special:[0-4]:[0-2]:[01]$/.test(key))
   return assignment(s,i,+slot,+key.split(':')[3],e)
@@ -322,6 +324,8 @@ export function dispatch(old,c){
  if(c.type==='city'&&/^job(?:[0-9]|10)$/.test(c.id)&&!blocked(s))afterShift(s)
  if(c.type==='gig'||c.type==='turn')aid(s,s.log[0])
  track(s,old,c)
+ if(Object.values(r.blocks||{}).filter(p=>p.end!==undefined).length===8)give(s,'EQ110')
+ if(r.wins.includes('B15'))give(s,'EQ93')
  if(!s.end)evolve(s,old,c)
  if(c.type==='turn'&&!blocked(s)&&!r.msg)schedule(s)
  if(c.type==='turn'&&!blocked(s)&&s.age>=32&&!r.msg){deliver(s);cityStory(s);if(!blocked(s))visit(s)}

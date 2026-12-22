@@ -1,12 +1,12 @@
 import {grade} from './specs.js'
 import {trial,trait} from './perks2.js'
 import {benefit} from './employment.js'
-import {talent,implant} from './catalog.js'
+import {talent,implant,links} from './catalog.js'
 export const clamp=(n,a=0,b=100)=>Math.max(a,Math.min(b,n))
 export const cy=n=>'CY'+String(n).padStart(2,'0')
 export const has=(s,n)=>s.chrome.on.includes(cy(n))
 export const hasT=(s,n)=>s.talents.includes('T'+n)
-export const sets=[[4,28,15],[5,21,39],[37,48,19],[6,12,16],[35,32,33],[50,22,52],[10,51]]
+export const sets=[[4,28,15],[5,21,39],[37,48,19],[6,12,16],[35,32,33],[50,22,52],[10,51],...links]
 export const set=(s,n)=>sets[n].every(k=>has(s,k))
 export const decks={CY55:[1,3],CY56:[2,5],CY57:[3,8],CY07:[3,10],CY08:[3,10],CY06:[6,20],CY58:[7,24],CY10:[8,30]}
 export const currentDeck=s=>s.chrome.on.find(id=>Object.hasOwn(decks,id))
@@ -50,7 +50,7 @@ export function injureChance(s,serious){
 }
 export const boost=(s,kind,tags)=>{
  const h=n=>+has(s,n),t=n=>+hasT(s,n)
- return [10*h(1)+15*h(2)+20*h(3)+25*h(4)+5*h(18)+12*h(22)+8*h(23)+15*h(24)+5*h(25)+8*h(26)+5*h(28)+35*h(50)+10*set(s,0)+8*t(17)+12*t(27),
+ return 6*set(s,[9,11,7,8][kind])+6*Number(tags.includes("fabrication")&&set(s,10))+[10*h(1)+15*h(2)+20*h(3)+25*h(4)+5*h(18)+12*h(22)+8*h(23)+15*h(24)+5*h(25)+8*h(26)+5*h(28)+35*h(50)+10*set(s,0)+8*t(17)+12*t(27),
  10*h(19)+15*h(37)+10*h(48)+10*set(s,2)+8*t(18),
  deckStats(s)[1]+5*h(7)*Number(tags.includes('stealth'))+8*h(23)+5*t(13)+10*t(30),5*t(11)][kind]+(tags.includes('anti')?10*t(57):0)
 }

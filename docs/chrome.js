@@ -33,7 +33,7 @@ export const gear=Object.fromEntries(implant.map((g,j)=>{
  const i=k===51?3:[5,21,41,42,43,47,52].includes(k)?0:1
  const n=({2:2,4:4,5:4,17:1,21:3,27:1,28:2,41:1,42:2,43:3,46:2,47:1,50:6,51:5,52:8})[k]||0
  const price=({CY09:365000,CY10:690000,CY15:595000,CY20:420000,CY31:345000,CY39:640000,CY45:480000,CY50:1450000,CY53:1550000})[g.id]??g.price
- return [g.id,{...g,price,previousPrice:g.price,i,n}]
+ return [g.id,{...g,price,previousPrice:g.price,i:g.i??i,n:g.n??n}]
 }))
 export const group=k=>gear[k].z===11?7:gear[k].z
 export const limitFor=z=>z===7?2:slots[z]

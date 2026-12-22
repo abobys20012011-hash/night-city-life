@@ -165,8 +165,8 @@ test('age risk, lifetime totals beyond 100 events, terminal state',()=>{
 import {blank,gear,metrics,plan,access} from '../src/chrome.ts'
 const rich={...adult,cash:1000000,cred:80}
 const cyber=(a,type,id)=>dispatch(a,{type,id})
-test('58 items, separate install, no duplicate or free swap',()=>{
- assert.equal(Object.keys(gear).length,58)
+test('100 items, separate install, no duplicate or free swap',()=>{
+ assert.equal(Object.keys(gear).length,100)
  for(const id in gear){
   if(['CY10','CY50','CY51','CY52','CY53','CY54'].includes(id)){assert.throws(()=>cyber(rich,'buy',id));continue}
   const a=cyber(rich,'buy',id)

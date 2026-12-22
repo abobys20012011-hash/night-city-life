@@ -47,7 +47,7 @@ const jobs=[[4,8,10],[5],[1,3],[2,7],[0,6,9]]
 export function practice(s,i){
  const r=s.run
  const work=jobs[i].reduce((n,k)=>n+s.city.shifts[k],0)
- if(i===2)return 2*(work+(r.counters.fabrication||0)+r.flags.filter(k=>/^wornCY\d{2}$/.test(k)).length)
+ if(i===2)return 2*(work+(r.counters.fabrication||0)+r.flags.filter(k=>/^wornCY\d{2,3}$/.test(k)).length)
  return work+2*((r.counters['kind'+byGig.indexOf(i)]||0)+(i===0?r.wins.length:i===1?r.net:0))
 }
 export function grade(s,i){

@@ -178,12 +178,12 @@ export function moves(s){
 const cooldown=(s,k)=>Math.max(1,Math.ceil(active[k][1]*(has(s,15)?.6:1))-Number(has(s,14)))
 const damageAt=(raw,armor,spread,m,crit)=>Math.max(1,Math.round(raw*100/(100+armor)*spread*Math.max(.2,m)*crit))
 const damage=(s,raw,armor,m=1,crit=1)=>damageAt(raw,armor,.9+roll(s)/500,m,crit)
-export const loot=['EQ03','CY18','CY29','','EQ04','CY44','EQ05','','CY52','EQ07','','','EQ11','','']
+export const loot=['EQ03','CY18','CY29','','EQ04','CY44','EQ05','','CY52','EQ07','','','EQ11','','EQ93']
 export const bossLP=(s,i)=>i===14&&s.legacy.archive.some(v=>v.winsB.includes('B15'))?120:bosses[i].lp
 export function rewardName(i){
  const id=loot[i]
  if(id?.startsWith('CY'))return gear[id].name+' · склад имплантов'
- if(id)return eq[id][1]+' · арсенал'+(i===12?' · талант The Unkillable':'')
+ if(id)return eq[id][1]+' · арсенал'+(i===12?' · талант The Unkillable':i===14?' · талант Mirror Mind':'')
  return ({3:'Скрипт Ghost Override',7:'Покупка Phoenix Protocol',10:'Покупка Project Overdrive',11:'Покупка Canto',13:'Доступ к операции «Сердце сети» без требования TECH',14:'Талант Mirror Mind'})[i]
 }
 function win(s,b){

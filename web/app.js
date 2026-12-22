@@ -1,3 +1,4 @@
+import {page as diaryPage,letters,options,target} from './diary.js'
 import {vibrate,feedbackPanel} from './feedback.js'
 import {traitBonus,trait,earnedTraits,property as ownsEstate} from './perks2.js'
 import {armoryClick,resetArmory} from './armory.js'
@@ -150,6 +151,15 @@ function stats(){
 }
 const tagNames={nomad:'Кочевники',badlands:'Пустоши',smuggling:'Контрабанда',research:'Исследования',stealth:'Тайные операции',corporate:'Корпорации',anti:'Против корпораций',fabrication:'Инженерия'}
 let gigTag=''
+function mailbox(){
+ const i=diaryPage(s),n=s.run.counters,phase=Number(!!n.mailOpen)
+ const history=letters.map((l,k)=>n['mailDone'+k]?'<p>'+l[5]+'<br><small>'+l[1+Math.floor((n['mailDone'+k]-1)/2)]+'</small></p>':'').join('')
+ const wait=n.mailAt===s.age
+ const labels=()=>options(s,i).map((o,b)=>btn('x:mail:'+i+':'+b+':'+phase,o.label+'<small>'+['1 AP',o.cash?'+'+o.cash+' €$':'',o.stress?'Стресс '+(o.stress>0?'+':'')+o.stress:'',o.heat?'HEAT +5':'',o.trust?names[target(s,i)]+' · доверие +'+o.trust:'',o.study?'Учёба ребёнка +2':''].filter(Boolean).join(' · ')+'</small>')).join('')
+ return `<article class="pulse"><small>ЛИЧНЫЕ ИСТОРИИ / ${phase?'ОТВЕТ':'ПОЧТА'}</small>
+ ${wait?'<p>'+(phase?'Ждём ответа':'История завершена')+'</p><small>Следующее письмо через 6 мес.</small>':i<0?'<p>Новых писем пока нет.</p>':'<h3>'+letters[i][0]+'</h3>'+(phase?'<p>'+letters[i][3+n.mailSide]+'</p>':'')+(s.ap?labels():'Нужен 1 AP')}
+ <details><summary>Архив · ${n.mailCount||0} / 50</summary>${history||'Здесь останутся итоги твоих решений.'}</details></article>`
+}
 function streetPanel(){
  const z=s.city.place,h=hotspot(s),t=streets[z],p=s.run.blocks?.[z],wait=p?p.at+2-s.age:0
  const perk=b=>b?'Оплата +12%':'Шанс +5 п.п.'
@@ -300,7 +310,7 @@ function life(){
  ${b.gap?'<small class="shortage">Не хватает '+money(b.gap)+' · стресс +'+b.penalty+'</small>':''}
  ${s.age>=141?'<small class="gold">Резерв V–VI · '+(s.run.counters.reserve||0)+'/2 AP. Остаток хода сначала пополняет резерв, затем идёт на отдых. 2 AP хватит на подготовку при 3 AP за ход.</small>':''}
  ${blocks(s.ap,actionsPerTurn(s))}${btn('turn','Завершить ход · +6 мес.','primary')}</article>`
- return `<div class="columns life"><aside>${turn}${repeatShift(s)}${fast(s)}${streetPanel()}${s.run.migration.length?'<details><summary>Перенос имплантов</summary>'+s.run.migration.join('<br>')+'</details>':''}${alertCity(s)}${bulletin(s)}${injury(s)||s.scar||s.stress>=80?health():''}<article aria-live="polite"><h3>Последнее событие</h3>${entry(s.log[0])}</article></aside>
+ return `<div class="columns life"><aside>${turn}${repeatShift(s)}${fast(s)}${mailbox()}${streetPanel()}${s.run.migration.length?'<details><summary>Перенос имплантов</summary>'+s.run.migration.join('<br>')+'</details>':''}${alertCity(s)}${bulletin(s)}${injury(s)||s.scar||s.stress>=80?health():''}<article aria-live="polite"><h3>Последнее событие</h3>${entry(s.log[0])}</article></aside>
  <section><h3>Занятия</h3><div class="tasks">${Object.keys(actions).map(id=>{
  const e=preview(s,id)
  return `<button data-do="act-${id}" ${e.reason?'disabled':''}><span>${t[id]}<small>${effect(e,id)||t[e.reason]}${e.catchup&&e.xp?' · бонус за отставание +'+e.catchup+'%':''}</small></span><em>${e.reason==='age'?'С '+e.a+' лет':e.reason?t[e.reason]:blocks(1)}</em></button>`
@@ -327,7 +337,7 @@ function render(top=true,scan=false){
 function navigation(){return `<nav aria-label="Разделы игры">${['life','char','cyber','gigs','more'].map(k=>btn(k,k.toUpperCase(),(tab===k||k==='more'&&!['life','char','cyber','gigs'].includes(tab))?'active':'')).join('')}${btn('turn','+6 MO','quick')}</nav>`}
 function draw(top,scan){
  stopScan?.()
- status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v1.1.0'
+ status.textContent=denied?'Нет доступа':broken?'Ошибка':s?'Сохранено':'v1.3.0'
  if(top)scrollTo(0,0)
  if(!s){
   if(denied||broken){main.innerHTML='<h2>Сохранение недоступно</h2><p>Проверь доступ к хранилищу браузера. Данные не перезаписаны.</p>'+btn('settings','Сохранения');return}
@@ -419,7 +429,7 @@ function settings(saved=false){
  let valid=false
  try{if(point)valid=!!decode(point)}catch{}
  popup('Настройки',`<div class="settingsBody">
- <div class="row"><strong>Night City Incremental</strong><small>v1.1.0</small></div>
+ <div class="row"><strong>Night City Incremental</strong><small>v1.3.0</small></div>
  ${feedbackPanel()}
  <section class="pinSlot"><h3>Ручная точка</h3>${saved?'<small role="status" class="green">Точка сохранена</small>':''}
  ${pointInfo()}
